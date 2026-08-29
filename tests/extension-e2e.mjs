@@ -14,11 +14,11 @@ const profileDir = await mkdtemp(join(tmpdir(), "korea-first-playwright-"));
 
 await mkdir(outputDir, { recursive: true });
 
-const server = createServer(async (request, response) => {
+const requestHandler = async (request, response) => {
   const pathname = new URL(request.url, "http://127.0.0.1").pathname;
   const fixture = pathname === "/" ? "tests/fixture.html" : pathname.slice(1);
 
-  if (fixture !== "tests/fixture.html") {
+  if (!["tests/fixture.html", "tests/frame-fixture.html"].includes(fixture)) {
     response.writeHead(404).end("Not found");
     return;
   }
@@ -30,11 +30,17 @@ const server = createServer(async (request, response) => {
   } catch (error) {
     response.writeHead(500).end(String(error));
   }
-});
+};
+
+const server = createServer(requestHandler);
+const crossOriginServer = createServer(requestHandler);
 
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+await new Promise((resolve) => crossOriginServer.listen(0, "127.0.0.1", resolve));
 const address = server.address();
+const crossOriginAddress = crossOriginServer.address();
 const baseUrl = `http://127.0.0.1:${address.port}`;
+const crossOriginUrl = `http://127.0.0.1:${crossOriginAddress.port}`;
 
 let context;
 
@@ -104,6 +110,131 @@ try {
 
   assert.equal(await page.locator("#prefilled-country").inputValue(), "KR");
   assert.equal(await page.locator("#prefilled-country + .korea-first-helper").count(), 0);
+
+  await page.waitForFunction(() => {
+    const group = document.querySelector("#asia-group");
+    return group?.querySelector("option")?.value === "KR";
+  });
+  assert.equal(
+    await page.locator("#grouped-country option[value=KR]").evaluate(
+      (option) => option.parentElement?.id
+    ),
+    "asia-group"
+  );
+  assert.equal(await page.locator("#grouped-country").inputValue(), "");
+
+  assert.deepEqual(
+    await page.locator("#multiple-country option").evaluateAll(
+      (options) => options.map((option) => option.value)
+    ),
+    ["KR", "US", "JP", "CA"]
+  );
+  assert.deepEqual(
+    await page.locator("#multiple-country option:checked").evaluateAll(
+      (options) => options.map((option) => option.value)
+    ),
+    ["US", "JP"]
+  );
+
+  await page.waitForFunction(() => {
+    const list = document.querySelector("#country-list");
+    return list?.options[0]?.value === "South Korea";
+  });
+  assert.deepEqual(
+    await page.locator("#country-list option").evaluateAll(
+      (options) => options.map((option) => option.value)
+    ),
+    ["South Korea", "United States", "Japan"]
+  );
+  assert.equal(await page.locator("#country-suggestion").inputValue(), "Japan");
+  assert.deepEqual(
+    await page.locator("#city-list option").evaluateAll(
+      (options) => options.map((option) => option.value)
+    ),
+    ["Seoul", "Tokyo", "London"]
+  );
+
+  await page.locator("#portal-country-control").click();
+  await page.waitForFunction(() => {
+    const listbox = document.querySelector("#portal-country-listbox");
+    return listbox?.querySelector('[role="option"]')?.dataset.value === "KR";
+  });
+  assert.deepEqual(
+    await page.locator("#portal-country-listbox [role=option]").evaluateAll(
+      (options) => options.map((option) => option.dataset.value)
+    ),
+    ["KR", "US", "JP"]
+  );
+  assert.equal(
+    await page.locator("#portal-country-listbox [aria-selected=true]").getAttribute("data-value"),
+    "JP"
+  );
+  assert.deepEqual(
+    await page.locator("#portal-language-listbox [role=option]").allTextContents(),
+    ["English", "Korean", "Japanese"]
+  );
+  await page.waitForFunction(() => {
+    const listbox = document.querySelector("#grouped-aria-country-listbox");
+    return listbox?.firstElementChild?.id === "aria-asia-group" &&
+      listbox.querySelector('[role="option"]')?.dataset.value === "KR";
+  });
+  assert.equal(
+    await page.locator("#grouped-aria-country-listbox [data-value=KR]").evaluate(
+      (option) => option.parentElement?.id
+    ),
+    "aria-asia-group"
+  );
+
+  await page.locator("#virtual-country-control").click();
+  const virtualKorea = page.locator(
+    "#virtual-country-listbox > .korea-first-aria-option"
+  );
+  await virtualKorea.waitFor();
+  assert.equal(await virtualKorea.textContent(), "South Korea");
+  await virtualKorea.click();
+  await page.waitForFunction(() => window.__virtualCountrySelected === "KR");
+  assert.equal(await page.locator("#virtual-country-control").inputValue(), "South Korea");
+
+  await page.waitForFunction(() => {
+    const picker = document.querySelector("#shadow-country-picker");
+    const select = picker?.shadowRoot?.querySelector("#shadow-country");
+    return select?.options[1]?.value === "KR";
+  });
+  assert.deepEqual(
+    await page.locator("#shadow-country-picker").evaluate((picker) =>
+      [...picker.shadowRoot.querySelector("#shadow-country").options].map(
+        (option) => option.value
+      )
+    ),
+    ["", "KR", "US", "JP"]
+  );
+  await page.waitForFunction(() => {
+    const picker = document.querySelector("#slotted-country-picker");
+    return picker?.children[1]?.getAttribute("value") === "KR";
+  });
+  assert.deepEqual(
+    await page.locator("#slotted-country-picker > sl-option").evaluateAll(
+      (options) => options.map((option) => option.getAttribute("value"))
+    ),
+    ["", "KR", "US", "JP"]
+  );
+
+  await page.evaluate((url) => {
+    const iframe = document.createElement("iframe");
+    iframe.id = "cross-origin-frame";
+    iframe.title = "Cross-origin country picker";
+    iframe.src = `${url}/tests/frame-fixture.html`;
+    document.querySelector("#cross-origin-frame-mount").appendChild(iframe);
+  }, crossOriginUrl);
+
+  for (const frameSelector of ["#same-origin-frame", "#cross-origin-frame"]) {
+    const options = page.frameLocator(frameSelector).locator("#frame-country option");
+    await options.nth(1).filter({ hasText: "South Korea" }).waitFor({ state: "attached" });
+    assert.deepEqual(
+      await options.evaluateAll((items) => items.map((option) => option.value)),
+      ["", "KR", "US", "JP"]
+    );
+  }
 
   await page.locator("#add-dynamic").click();
   await page.waitForFunction(() => {
@@ -189,6 +320,34 @@ try {
     return select?.options[1]?.value === "US" &&
       document.querySelectorAll(".korea-first-helper").length === 0;
   });
+  assert.deepEqual(
+    await page.locator("#asia-group option").evaluateAll(
+      (options) => options.map((option) => option.value)
+    ),
+    ["JP", "KR"]
+  );
+  assert.deepEqual(
+    await page.locator("#country-list option").evaluateAll(
+      (options) => options.map((option) => option.value)
+    ),
+    ["United States", "South Korea", "Japan"]
+  );
+  assert.deepEqual(
+    await page.locator("#portal-country-listbox [role=option]").evaluateAll(
+      (options) => options.map((option) => option.dataset.value)
+    ),
+    ["US", "KR", "JP"]
+  );
+  assert.equal(
+    await page.locator("#grouped-aria-country-listbox > [role=group]").first().getAttribute("id"),
+    "aria-americas-group"
+  );
+  assert.deepEqual(
+    await page.locator("#aria-asia-group [role=option]").evaluateAll(
+      (options) => options.map((option) => option.dataset.value)
+    ),
+    ["JP", "KR"]
+  );
   assert.equal(await popup.locator("#global-status").textContent(), "꺼짐");
 
   await globalSlider.click();
@@ -231,5 +390,6 @@ try {
 } finally {
   await context?.close();
   await new Promise((resolve) => server.close(resolve));
+  await new Promise((resolve) => crossOriginServer.close(resolve));
   await rm(profileDir, { recursive: true, force: true });
 }

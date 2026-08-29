@@ -9,6 +9,7 @@ const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const outputDir = join(projectRoot, "test-results", "sites");
 const profileDir = await mkdtemp(join(tmpdir(), "korea-first-sites-"));
 const navigationTimeout = Number(process.env.SITE_TIMEOUT_MS || 25_000);
+const browserPath = process.env.KOREA_FIRST_BROWSER_PATH;
 
 const sites = [
   {
@@ -278,10 +279,13 @@ let baselineBrowser;
 let extensionContext;
 
 try {
-  baselineBrowser = await chromium.launch({ channel: "chromium", headless: true });
+  baselineBrowser = await chromium.launch({
+    ...(browserPath ? { executablePath: browserPath } : { channel: "chromium" }),
+    headless: true
+  });
   const baselineContext = await baselineBrowser.newContext({ viewport: { width: 1440, height: 900 } });
   extensionContext = await chromium.launchPersistentContext(profileDir, {
-    channel: "chromium",
+    ...(browserPath ? { executablePath: browserPath } : { channel: "chromium" }),
     headless: true,
     viewport: { width: 1440, height: 900 },
     args: [

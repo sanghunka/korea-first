@@ -4,6 +4,15 @@ const DEFAULT_STATE = Object.freeze({
 });
 
 const HELPER_CLASS = "korea-first-helper";
+const ARIA_OPTION_CLASS = "korea-first-aria-option";
+const CUSTOM_SELECT_SELECTOR = [
+  "md-filled-select",
+  "md-outlined-select",
+  "sl-select",
+  "sp-combobox",
+  "sp-picker"
+].join(", ");
+const CUSTOM_OPTION_SELECTOR = "md-select-option, sl-option, sp-menu-item";
 const KOREA_ALIASES = new Set([
   "south korea",
   "korea south",
@@ -18,8 +27,8 @@ const KOREA_ALIASES = new Set([
   "한국"
 ]);
 
-const COUNTRY_TERMS = /\b(country|territory|nation|nationality)\b|국가|국적|영토/i;
-const COUNTRY_ATTRIBUTE_TERMS = /country|territory|nation|nationality/i;
+const COUNTRY_TERMS = /\b(countr(?:y|ies)|territor(?:y|ies)|nations?|nationalit(?:y|ies))\b|국가|국적|영토/i;
+const COUNTRY_ATTRIBUTE_TERMS = /countr(?:y|ies)|territor(?:y|ies)|nations?|nationalit(?:y|ies)/i;
 const NON_COUNTRY_TERMS = /\b(city|state|province|region|location|venue|language|currency|timezone|role|industry|job|occupation)\b|도시|지역|언어|통화|직업/i;
 
 const ISO_REGION_CODES = `
@@ -27,6 +36,7 @@ AF AX AL DZ AS AD AO AI AQ AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM BT BO
 `.trim().split(/\s+/);
 
 const originalOrders = new WeakMap();
+const observedRoots = new WeakSet();
 let currentState = { ...DEFAULT_STATE };
 let scanTimer = 0;
 
@@ -70,11 +80,74 @@ function isPlaceholder(option) {
   return /^(select|choose|please select|선택)/i.test(normalize(option.textContent));
 }
 
+function isChoicePlaceholder(choice) {
+  if (choice instanceof HTMLOptionElement) return isPlaceholder(choice);
+
+  const explicitValue = choice.getAttribute?.("value");
+  const text = getChoiceText(choice);
+  if (explicitValue !== null && !String(explicitValue).trim()) return true;
+  if (!text) return true;
+  return /^(select|choose|please select|선택)/i.test(text);
+}
+
+function getChoiceText(choice) {
+  return normalize(
+    choice.getAttribute?.("aria-label") ||
+    choice.label ||
+    choice.textContent ||
+    choice.value
+  );
+}
+
+function getChoiceCodes(choice) {
+  return [
+    choice.value,
+    choice.getAttribute?.("value"),
+    choice.getAttribute?.("data-value"),
+    choice.getAttribute?.("data-code"),
+    choice.getAttribute?.("data-country-code")
+  ]
+    .map((value) => String(value || "").trim().toUpperCase())
+    .filter(Boolean);
+}
+
+function isKoreaChoice(choice) {
+  const text = getChoiceText(choice);
+  const codes = getChoiceCodes(choice);
+
+  if (codes.includes("KR")) return true;
+  if (KOREA_ALIASES.has(text)) return true;
+  if (/north korea|democratic peoples republic|korea democratic/i.test(text)) return false;
+
+  return [...KOREA_ALIASES].some(
+    (alias) => alias.length >= 4 && text.includes(alias)
+  );
+}
+
+function isKnownCountryChoice(choice) {
+  const text = getChoiceText(choice);
+  if (COUNTRY_NAMES.has(text)) return true;
+
+  return [...COUNTRY_NAMES].some(
+    (country) => country.length >= 4 &&
+      (text.startsWith(`${country} `) || text.endsWith(` ${country}`))
+  );
+}
+
 function getLabelText(select) {
   const parts = [];
+  const root = select.getRootNode();
+  const queryRoot = root?.querySelectorAll ? root : document;
+
+  if (select.matches('[role="combobox"], [role="listbox"]')) {
+    parts.push(select.getAttribute("aria-label") || "");
+  }
+  if (select.localName.includes("-")) {
+    parts.push(select.getAttribute("label") || "");
+  }
 
   if (select.id) {
-    for (const label of document.querySelectorAll("label[for]")) {
+    for (const label of queryRoot.querySelectorAll("label[for]")) {
       if (label.htmlFor === select.id) parts.push(label.textContent);
     }
   }
@@ -83,7 +156,7 @@ function getLabelText(select) {
   if (closestLabel) parts.push(closestLabel.textContent);
 
   for (const id of String(select.getAttribute("aria-labelledby") || "").split(/\s+/)) {
-    if (id) parts.push(document.getElementById(id)?.textContent || "");
+    if (id) parts.push(queryRoot.getElementById?.(id)?.textContent || "");
   }
 
   return normalize(parts.join(" "));
@@ -93,22 +166,26 @@ function getMetadataText(select) {
   return normalize([
     select.name,
     select.id,
-    select.getAttribute("aria-label"),
+    select.getAttribute("name"),
+    select.getAttribute("id"),
     select.getAttribute("autocomplete"),
     select.className
   ].join(" "));
 }
 
-function getOptionCountryStats(select) {
-  const options = [...select.options].filter((option) => !isPlaceholder(option));
+function getOptionCountryStats(source) {
+  const options = (source.options ? [...source.options] : [...source]).filter((option) => {
+    if (option.getAttribute?.("role") === "option" && !(option instanceof HTMLOptionElement)) {
+      return !/^(select|choose|please select|선택)/i.test(getChoiceText(option));
+    }
+    return !isChoicePlaceholder(option);
+  });
   let namedCountries = 0;
   let codedCountries = 0;
 
   for (const option of options) {
-    const text = normalize(option.textContent);
-    const value = String(option.value || "").trim().toUpperCase();
-    if (COUNTRY_NAMES.has(text)) namedCountries += 1;
-    if (ISO_CODE_SET.has(value)) codedCountries += 1;
+    if (isKnownCountryChoice(option)) namedCountries += 1;
+    if (getChoiceCodes(option).some((code) => ISO_CODE_SET.has(code))) codedCountries += 1;
   }
 
   return {
@@ -120,10 +197,10 @@ function getOptionCountryStats(select) {
   };
 }
 
-function detectCountrySelect(select) {
+function detectCountrySelect(select, optionOwner = select) {
   const labelText = getLabelText(select);
   const metadataText = getMetadataText(select);
-  const stats = getOptionCountryStats(select);
+  const stats = getOptionCountryStats(optionOwner);
   const hasAutocompleteCountry = /^(country|country-name)$/i.test(
     select.getAttribute("autocomplete") || ""
   );
@@ -149,19 +226,16 @@ function detectCountrySelect(select) {
 }
 
 function findKoreaOption(select) {
-  const candidates = [...select.options].filter((option) => {
-    const text = normalize(option.textContent);
-    const value = String(option.value || "").trim().toUpperCase();
-    return value === "KR" || KOREA_ALIASES.has(text);
-  });
+  const options = select.options ? [...select.options] : [...select];
+  const candidates = options.filter(isKoreaChoice);
 
   const priority = (option) => {
-    const text = normalize(option.textContent);
+    const text = getChoiceText(option);
     if (text === "south korea") return 0;
     if (text === "republic of korea") return 1;
     if (text === "korea republic") return 2;
     if (text === "korea republic of") return 3;
-    if (String(option.value || "").trim().toUpperCase() === "KR") return 4;
+    if (getChoiceCodes(option).includes("KR")) return 4;
     return 5;
   };
 
@@ -169,35 +243,80 @@ function findKoreaOption(select) {
 }
 
 function rememberOriginalOrder(select) {
-  if (!originalOrders.has(select)) originalOrders.set(select, [...select.options]);
+  if (originalOrders.has(select)) return;
+
+  const containers = [
+    select,
+    ...select.querySelectorAll('optgroup, [role="group"]')
+  ];
+  originalOrders.set(
+    select,
+    new Map(containers.map((container) => [container, [...container.children]]))
+  );
+}
+
+function getSelectedOptions(select) {
+  if (!select.options) return null;
+  return new Set([...select.options].filter((option) => option.selected));
+}
+
+function restoreSelectedOptions(select, selectedOptions) {
+  if (!select.options || !selectedOptions) return;
+  for (const option of select.options) option.selected = selectedOptions.has(option);
 }
 
 function moveKoreaToTop(select, koreaOption) {
   rememberOriginalOrder(select);
-  const selectedValue = select.value;
+  const selectedOptions = getSelectedOptions(select);
   const placeholder = [...select.options].find(isPlaceholder);
-  const reference = placeholder ? placeholder.nextElementSibling : select.firstElementChild;
+  const optionContainer = koreaOption.parentElement;
 
-  if (reference !== koreaOption) select.insertBefore(koreaOption, reference);
-  select.value = selectedValue;
+  if (optionContainer instanceof HTMLOptGroupElement) {
+    const groupPlaceholder = [...optionContainer.children].find(isPlaceholder);
+    const optionReference = groupPlaceholder
+      ? groupPlaceholder.nextElementSibling
+      : optionContainer.firstElementChild;
+    if (optionReference !== koreaOption) {
+      optionContainer.insertBefore(koreaOption, optionReference);
+    }
+
+    const topLevelReference = placeholder?.parentElement === select
+      ? placeholder.nextElementSibling
+      : select.firstElementChild;
+    if (topLevelReference !== optionContainer) {
+      select.insertBefore(optionContainer, topLevelReference);
+    }
+  } else {
+    const reference = placeholder?.parentElement === select
+      ? placeholder.nextElementSibling
+      : select.firstElementChild;
+    if (reference !== koreaOption) select.insertBefore(koreaOption, reference);
+  }
+  restoreSelectedOptions(select, selectedOptions);
 }
 
 function restoreOriginalOrder(select) {
   const original = originalOrders.get(select);
   if (!original) return;
 
-  const currentOptions = [...select.options];
-  const selectedValue = select.value;
+  const selectedOptions = getSelectedOptions(select);
 
-  for (const option of original) {
-    if (option.parentElement === select) select.appendChild(option);
+  for (const [container, originalChildren] of original) {
+    if (!container.isConnected) continue;
+    const currentChildren = [...container.children];
+
+    for (const child of originalChildren) {
+      if (child.isConnected) container.appendChild(child);
+    }
+
+    for (const child of currentChildren) {
+      if (!originalChildren.includes(child) && child.parentElement === container) {
+        container.appendChild(child);
+      }
+    }
   }
 
-  for (const option of currentOptions) {
-    if (!original.includes(option) && option.parentElement === select) select.appendChild(option);
-  }
-
-  select.value = selectedValue;
+  restoreSelectedOptions(select, selectedOptions);
 }
 
 function getHelperButton(select) {
@@ -287,9 +406,224 @@ function processSelect(select) {
   addHelperButton(select, koreaOption);
 }
 
+function processDatalist(datalist) {
+  if (isSiteDisabled() || !currentState.enabled) {
+    restoreOriginalOrder(datalist);
+    return;
+  }
+
+  const root = datalist.getRootNode();
+  const controls = [...root.querySelectorAll("input[list]")].filter(
+    (input) => input.list === datalist
+  );
+  const isHighConfidenceCountryList = controls.some(
+    (input) => detectCountrySelect(input, datalist).confidence === "high"
+  );
+  const koreaOption = findKoreaOption(datalist);
+
+  if (!isHighConfidenceCountryList || !koreaOption) return;
+
+  rememberOriginalOrder(datalist);
+  if (datalist.firstElementChild !== koreaOption) {
+    datalist.insertBefore(koreaOption, datalist.firstElementChild);
+  }
+}
+
+function processCustomSelect(select) {
+  if (isSiteDisabled() || !currentState.enabled) {
+    restoreOriginalOrder(select);
+    return;
+  }
+
+  const options = [...select.querySelectorAll(CUSTOM_OPTION_SELECTOR)];
+  if (!options.length) return;
+
+  const detection = detectCountrySelect(select, options);
+  const koreaOption = findKoreaOption(options);
+  const placeholder = options.find(isChoicePlaceholder);
+  const firstOption = options.find((option) => !isChoicePlaceholder(option));
+
+  if (detection.confidence !== "high" || !koreaOption || !firstOption) return;
+  if (koreaOption.parentElement !== firstOption.parentElement) return;
+
+  rememberOriginalOrder(select);
+  const reference = placeholder?.parentElement === koreaOption.parentElement
+    ? placeholder.nextElementSibling
+    : firstOption;
+  if (reference !== koreaOption) {
+    koreaOption.parentElement.insertBefore(koreaOption, reference);
+  }
+}
+
+function getListboxControls(listbox) {
+  if (!listbox.id) return [listbox];
+
+  const root = listbox.getRootNode();
+  const controls = [...root.querySelectorAll("[aria-controls], [aria-owns]")].filter(
+    (control) => ["aria-controls", "aria-owns"].some((attribute) =>
+      String(control.getAttribute(attribute) || "").split(/\s+/).includes(listbox.id)
+    )
+  );
+
+  return controls.length ? controls : [listbox];
+}
+
+function setEditableValue(control, value) {
+  const prototype = control instanceof HTMLTextAreaElement
+    ? HTMLTextAreaElement.prototype
+    : HTMLInputElement.prototype;
+  const setter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
+
+  if (setter) setter.call(control, value);
+  else control.value = value;
+
+  control.dispatchEvent(new InputEvent("input", {
+    bubbles: true,
+    inputType: "insertText",
+    data: value
+  }));
+}
+
+function selectRealKoreaOption(control, attemptsLeft = 40) {
+  const listboxes = [...document.querySelectorAll('[role="listbox"]')].filter(
+    (listbox) => getListboxControls(listbox).includes(control)
+  );
+  const realOptions = listboxes.flatMap((listbox) =>
+    [...listbox.querySelectorAll('[role="option"]')].filter(
+      (option) => !option.classList.contains(ARIA_OPTION_CLASS)
+    )
+  );
+  const koreaOption = findKoreaOption(realOptions);
+
+  if (koreaOption) {
+    koreaOption.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    koreaOption.click();
+    return;
+  }
+
+  if (attemptsLeft > 0) {
+    window.setTimeout(() => selectRealKoreaOption(control, attemptsLeft - 1), 50);
+  }
+}
+
+function addAriaKoreaOption(listbox, control, firstOption) {
+  if (listbox.querySelector(`.${ARIA_OPTION_CLASS}`)) return;
+
+  const option = document.createElement("div");
+  option.className = ARIA_OPTION_CLASS;
+  option.setAttribute("role", "option");
+  option.setAttribute("aria-selected", "false");
+  option.textContent = "South Korea";
+  option.style.cssText = [
+    "padding: 0.5rem 0.75rem",
+    "cursor: pointer",
+    "font: inherit",
+    "color: inherit",
+    "background: inherit"
+  ].join(";");
+
+  option.addEventListener("mousedown", (event) => event.preventDefault());
+  option.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    control.focus();
+    setEditableValue(control, "South Korea");
+    option.remove();
+    window.setTimeout(() => selectRealKoreaOption(control), 0);
+  });
+
+  firstOption.parentElement.insertBefore(option, firstOption);
+}
+
+function getTopLevelChild(element, container) {
+  let current = element;
+  while (current.parentElement && current.parentElement !== container) {
+    current = current.parentElement;
+  }
+  return current.parentElement === container ? current : null;
+}
+
+function processListbox(listbox) {
+  if (isSiteDisabled() || !currentState.enabled) {
+    restoreOriginalOrder(listbox);
+    listbox.querySelectorAll(`.${ARIA_OPTION_CLASS}`).forEach((option) => option.remove());
+    return;
+  }
+
+  const controls = getListboxControls(listbox);
+  const options = [...listbox.querySelectorAll('[role="option"]')];
+  if (!options.length) return;
+
+  const isHighConfidenceCountryList = controls.some(
+    (control) => detectCountrySelect(control, options).confidence === "high"
+  );
+  const realOptions = options.filter((option) => !option.classList.contains(ARIA_OPTION_CLASS));
+  const koreaOption = findKoreaOption(realOptions);
+  const firstOption = realOptions[0];
+
+  if (!isHighConfidenceCountryList || !firstOption) return;
+
+  if (!koreaOption) {
+    const editableControl = controls.find((control) =>
+      control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement
+    );
+    if (editableControl) addAriaKoreaOption(listbox, editableControl, firstOption);
+    return;
+  }
+
+  listbox.querySelectorAll(`.${ARIA_OPTION_CLASS}`).forEach((option) => option.remove());
+
+  rememberOriginalOrder(listbox);
+
+  if (koreaOption.parentElement === firstOption.parentElement) {
+    if (koreaOption !== firstOption) {
+      koreaOption.parentElement.insertBefore(koreaOption, firstOption);
+    }
+    return;
+  }
+
+  const koreaGroup = koreaOption.closest('[role="group"]');
+  const firstGroup = firstOption.closest('[role="group"]');
+  if (!koreaGroup || !firstGroup) return;
+
+  const firstInKoreaGroup = koreaGroup.querySelector('[role="option"]');
+  if (firstInKoreaGroup && firstInKoreaGroup !== koreaOption) {
+    koreaOption.parentElement.insertBefore(koreaOption, firstInKoreaGroup);
+  }
+
+  const koreaTopLevel = getTopLevelChild(koreaGroup, listbox);
+  const firstTopLevel = getTopLevelChild(firstGroup, listbox);
+  if (koreaTopLevel && firstTopLevel && koreaTopLevel !== firstTopLevel) {
+    listbox.insertBefore(koreaTopLevel, firstTopLevel);
+  }
+}
+
+function observeRoot(root) {
+  if (observedRoots.has(root)) return;
+  observedRoots.add(root);
+
+  const target = root === document ? document.documentElement : root;
+  new MutationObserver(scheduleScan).observe(target, {
+    childList: true,
+    subtree: true
+  });
+}
+
+function scanRoot(root) {
+  observeRoot(root);
+  for (const select of root.querySelectorAll("select")) processSelect(select);
+  for (const datalist of root.querySelectorAll("datalist")) processDatalist(datalist);
+  for (const select of root.querySelectorAll(CUSTOM_SELECT_SELECTOR)) processCustomSelect(select);
+  for (const listbox of root.querySelectorAll('[role="listbox"]')) processListbox(listbox);
+
+  for (const element of root.querySelectorAll("*")) {
+    if (element.shadowRoot) scanRoot(element.shadowRoot);
+  }
+}
+
 function scan() {
   scanTimer = 0;
-  for (const select of document.querySelectorAll("select")) processSelect(select);
+  scanRoot(document);
 }
 
 function scheduleScan() {
@@ -315,7 +649,4 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   applyState(nextState);
 });
 
-new MutationObserver(scheduleScan).observe(document.documentElement, {
-  childList: true,
-  subtree: true
-});
+observeRoot(document);
