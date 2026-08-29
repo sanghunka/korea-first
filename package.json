@@ -1,13 +1,17 @@
 {
   "name": "korea-first",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
   "scripts": {
-    "test:e2e": "node tests/extension-e2e.mjs",
+    "cft:install": "node scripts/chrome-for-testing.mjs install",
+    "cft:verify": "node scripts/chrome-for-testing.mjs verify",
+    "cft:run": "node scripts/chrome-for-testing.mjs launch",
+    "test:e2e": "node scripts/chrome-for-testing.mjs verify",
     "test:sites": "node tests/site-audit.mjs"
   },
   "devDependencies": {
+    "@puppeteer/browsers": "^3.2.1",
     "playwright": "1.62.1"
   }
 }

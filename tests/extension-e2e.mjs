@@ -39,8 +39,9 @@ const baseUrl = `http://127.0.0.1:${address.port}`;
 let context;
 
 try {
+  const browserPath = process.env.KOREA_FIRST_BROWSER_PATH;
   context = await chromium.launchPersistentContext(profileDir, {
-    channel: "chromium",
+    ...(browserPath ? { executablePath: browserPath } : { channel: "chromium" }),
     headless: process.env.KOREA_FIRST_HEADFUL !== "1",
     args: [
       `--disable-extensions-except=${extensionPath}`,
