@@ -43,6 +43,12 @@ if (command === "install") {
 } else if (command === "verify") {
   process.env.KOREA_FIRST_BROWSER_PATH = browser.executablePath;
   await import(pathToFileURL(join(projectRoot, "tests", "extension-e2e.mjs")));
+} else if (command === "audit") {
+  process.env.KOREA_FIRST_BROWSER_PATH = browser.executablePath;
+  await import(pathToFileURL(join(projectRoot, "tests", "live-architecture-audit.mjs")));
+} else if (command === "sites") {
+  process.env.KOREA_FIRST_BROWSER_PATH = browser.executablePath;
+  await import(pathToFileURL(join(projectRoot, "tests", "site-audit.mjs")));
 } else if (command === "launch") {
   await mkdir(profileDir, { recursive: true });
   const child = spawn(browser.executablePath, [
@@ -65,5 +71,5 @@ if (command === "install") {
     pid: child.pid
   }, null, 2));
 } else {
-  throw new Error(`Unknown command: ${command}. Use install, verify, or launch.`);
+  throw new Error(`Unknown command: ${command}. Use install, verify, audit, sites, or launch.`);
 }

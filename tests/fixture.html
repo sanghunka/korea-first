@@ -63,11 +63,188 @@
     </section>
 
     <section>
+      <label for="grouped-country">Country grouped by continent</label>
+      <select id="grouped-country" name="grouped-country">
+        <option value="">Please select</option>
+        <optgroup id="asia-group" label="Asia">
+          <option value="JP">Japan</option>
+          <option value="KR">South Korea</option>
+        </optgroup>
+        <optgroup label="Americas">
+          <option value="US">United States</option>
+          <option value="CA">Canada</option>
+        </optgroup>
+      </select>
+    </section>
+
+    <section>
+      <label for="multiple-country">Countries</label>
+      <select id="multiple-country" name="countries" multiple size="4">
+        <option value="US" selected>United States</option>
+        <option value="KR">South Korea</option>
+        <option value="JP" selected>Japan</option>
+        <option value="CA">Canada</option>
+      </select>
+    </section>
+
+    <section>
+      <label for="country-suggestion">Country suggestion</label>
+      <input id="country-suggestion" name="country" list="country-list" value="Japan">
+      <datalist id="country-list">
+        <option value="United States"></option>
+        <option value="South Korea"></option>
+        <option value="Japan"></option>
+      </datalist>
+
+      <label for="city-suggestion">City suggestion</label>
+      <input id="city-suggestion" name="city" list="city-list">
+      <datalist id="city-list">
+        <option value="Seoul"></option>
+        <option value="Tokyo"></option>
+        <option value="London"></option>
+      </datalist>
+    </section>
+
+    <section>
+      <span id="portal-country-label">Country</span>
+      <button
+        id="portal-country-control"
+        type="button"
+        role="combobox"
+        aria-labelledby="portal-country-label"
+        aria-controls="portal-country-listbox"
+        aria-expanded="false"
+      >Japan</button>
+    </section>
+
+    <div id="portal-root">
+      <div id="portal-country-listbox" role="listbox" aria-labelledby="portal-country-label" hidden>
+        <div role="option" data-value="US" aria-selected="false">United States (US) +1</div>
+        <div role="option" data-value="KR" aria-selected="false">Korea, Republic of (KR) +82</div>
+        <div role="option" data-value="JP" aria-selected="true">Japan (JP) +81</div>
+      </div>
+      <div id="portal-language-listbox" role="listbox" aria-label="Language">
+        <div role="option">English</div>
+        <div role="option">Korean</div>
+        <div role="option">Japanese</div>
+      </div>
+      <div id="grouped-aria-country-listbox" role="listbox" aria-label="Country">
+        <div id="aria-americas-group" role="group" aria-label="Americas">
+          <div role="option" data-value="US">United States</div>
+          <div role="option" data-value="CA">Canada</div>
+        </div>
+        <div id="aria-asia-group" role="group" aria-label="Asia">
+          <div role="option" data-value="JP">Japan</div>
+          <div role="option" data-value="KR">South Korea</div>
+        </div>
+      </div>
+    </div>
+
+    <section>
+      <label for="virtual-country-control">Country</label>
+      <input
+        id="virtual-country-control"
+        name="country"
+        role="combobox"
+        aria-controls="virtual-country-listbox"
+        aria-expanded="false"
+        autocomplete="off"
+      >
+      <div id="virtual-country-mount"></div>
+    </section>
+
+    <section>
+      <h2>Open Shadow DOM country picker</h2>
+      <country-picker id="shadow-country-picker"></country-picker>
+      <sl-select id="slotted-country-picker" name="country" label="Country">
+        <sl-option value="">Please select</sl-option>
+        <sl-option value="US">United States</sl-option>
+        <sl-option value="KR">South Korea</sl-option>
+        <sl-option value="JP">Japan</sl-option>
+      </sl-select>
+    </section>
+
+    <section>
+      <h2>Frame country pickers</h2>
+      <iframe id="same-origin-frame" src="/tests/frame-fixture.html" title="Same-origin country picker"></iframe>
+      <div id="cross-origin-frame-mount"></div>
+    </section>
+
+    <section>
       <button id="add-dynamic" type="button">Add dynamic country selector</button>
       <div id="dynamic-area"></div>
     </section>
 
     <script>
+      document.getElementById("portal-country-control").addEventListener("click", (event) => {
+        const listbox = document.getElementById("portal-country-listbox");
+        const expanded = event.currentTarget.getAttribute("aria-expanded") === "true";
+        event.currentTarget.setAttribute("aria-expanded", String(!expanded));
+        listbox.hidden = expanded;
+      });
+
+      const virtualControl = document.getElementById("virtual-country-control");
+      const virtualMount = document.getElementById("virtual-country-mount");
+
+      function renderVirtualOptions(options) {
+        virtualMount.innerHTML = `
+          <div id="virtual-country-listbox" role="listbox">
+            ${options.map(({ code, label }) =>
+              `<div role="option" data-value="${code}">${label}</div>`
+            ).join("")}
+          </div>`;
+        for (const option of virtualMount.querySelectorAll('[role="option"]')) {
+          option.addEventListener("click", () => {
+            virtualControl.value = option.textContent;
+            window.__virtualCountrySelected = option.dataset.value;
+          });
+        }
+      }
+
+      virtualControl.addEventListener("click", () => {
+        virtualControl.setAttribute("aria-expanded", "true");
+        renderVirtualOptions([
+          { code: "AD", label: "Andorra" },
+          { code: "AE", label: "United Arab Emirates" },
+          { code: "AF", label: "Afghanistan" }
+        ]);
+      });
+
+      virtualControl.addEventListener("input", () => {
+        if (!virtualControl.value.toLowerCase().includes("korea")) return;
+        window.setTimeout(() => renderVirtualOptions([
+          { code: "KR", label: "South Korea" },
+          { code: "KP", label: "North Korea" }
+        ]), 30);
+      });
+
+      customElements.define("country-picker", class extends HTMLElement {
+        constructor() {
+          super();
+          const root = this.attachShadow({ mode: "open" });
+          root.innerHTML = `<div id="mount">Loading countries…</div>`;
+          window.setTimeout(() => {
+            root.getElementById("mount").innerHTML = `
+              <label for="shadow-country">Country</label>
+              <select id="shadow-country" name="country" autocomplete="country">
+                <option value="">Please select</option>
+                <option value="US">United States</option>
+                <option value="KR">South Korea</option>
+                <option value="JP">Japan</option>
+              </select>`;
+          }, 30);
+        }
+      });
+
+      customElements.define("sl-select", class extends HTMLElement {
+        constructor() {
+          super();
+          this.attachShadow({ mode: "open" }).innerHTML = `
+            <button type="button" role="combobox" aria-label="Country">Select</button>
+            <div role="listbox"><slot></slot></div>`;
+        }
+      });
+
       document.getElementById("add-dynamic").addEventListener("click", () => {
         document.getElementById("dynamic-area").innerHTML = `
           <label for="dynamic-country">Country</label>

@@ -1,11 +1,13 @@
 {
   "name": "korea-first",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "cft:install": "node scripts/chrome-for-testing.mjs install",
     "cft:verify": "node scripts/chrome-for-testing.mjs verify",
+    "cft:audit": "node scripts/chrome-for-testing.mjs audit",
+    "cft:sites": "node scripts/chrome-for-testing.mjs sites",
     "cft:run": "node scripts/chrome-for-testing.mjs launch",
     "test:e2e": "node scripts/chrome-for-testing.mjs verify",
     "test:sites": "node tests/site-audit.mjs"
