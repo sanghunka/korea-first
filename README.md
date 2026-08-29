@@ -74,6 +74,24 @@ Chrome이 표시하는 웹페이지 접근 권한은 모든 일반 웹페이지�
 
 파일 URL에서 테스트하려면 확장 프로그램 상세 화면에서 `파일 URL에 대한 액세스 허용`을 켭니다. 또는 프로젝트 폴더에서 간단한 정적 파일 서버를 실행한 뒤 브라우저로 `http://localhost:8000/test-fixture.html`을 엽니다.
 
+## 자동화 테스트
+
+Playwright 테스트는 실제 unpacked extension을 Chromium에 로드합니다.
+
+```bash
+npm install
+npx playwright install chromium
+npm run test:e2e
+```
+
+로그인 없이 접근 가능한 외부 사이트의 국가 드롭다운과 비국가 드롭다운을 비교 점검하려면 다음 명령을 실행합니다.
+
+```bash
+npm run test:sites
+```
+
+외부 사이트 테스트 결과와 스크린샷은 `test-results/`에 생성됩니다. 외부 사이트의 접속 제한이나 일시적인 장애는 보고서에 별도로 기록됩니다.
+
 ## 라이선스
 
 MIT License로 배포합니다. 자세한 내용은 [LICENSE](LICENSE)를 확인하세요.

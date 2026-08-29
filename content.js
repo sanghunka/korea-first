@@ -34,6 +34,7 @@ function normalize(value) {
   return String(value || "")
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC")
     .toLowerCase()
     .replace(/[’']/g, "")
     .replace(/&/g, " and ")
@@ -134,6 +135,7 @@ function detectCountrySelect(select) {
   if (hasAutocompleteCountry) score += 6;
   if (hasCountryLabel) score += 5;
   if (hasCountryMetadata) score += 4;
+  if (stats.optionCount >= 100 && stats.namedRatio >= 0.75) score += 3;
   if (stats.optionCount >= 20 && stats.namedRatio >= 0.45) score += 4;
   if (stats.optionCount >= 8 && stats.namedRatio >= 0.6) score += 3;
   if (stats.codedRatio >= 0.5) score += 2;
@@ -235,6 +237,7 @@ function addHelperButton(select, koreaOption) {
     select.value = koreaOption.value;
     select.dispatchEvent(new Event("input", { bubbles: true }));
     select.dispatchEvent(new Event("change", { bubbles: true }));
+    button.dataset.completed = "true";
     button.textContent = "한국 선택 완료";
     button.disabled = true;
     button.style.cursor = "default";
@@ -274,7 +277,10 @@ function processSelect(select) {
   }
 
   if (select.value) {
-    removeHelperButton(select);
+    const helper = getHelperButton(select);
+    const completedForKorea =
+      helper?.dataset.completed === "true" && select.value === koreaOption.value;
+    if (!completedForKorea) removeHelperButton(select);
     return;
   }
 

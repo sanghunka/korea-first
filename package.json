@@ -1,0 +1,13 @@
+{
+  "name": "korea-first",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:e2e": "node tests/extension-e2e.mjs",
+    "test:sites": "node tests/site-audit.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

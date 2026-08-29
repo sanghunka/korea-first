@@ -1,0 +1,234 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { chromium } from "playwright";
+
+const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+const extensionPath = projectRoot;
+const outputDir = join(projectRoot, "test-results");
+const profileDir = await mkdtemp(join(tmpdir(), "korea-first-playwright-"));
+
+await mkdir(outputDir, { recursive: true });
+
+const server = createServer(async (request, response) => {
+  const pathname = new URL(request.url, "http://127.0.0.1").pathname;
+  const fixture = pathname === "/" ? "tests/fixture.html" : pathname.slice(1);
+
+  if (fixture !== "tests/fixture.html") {
+    response.writeHead(404).end("Not found");
+    return;
+  }
+
+  try {
+    const body = await readFile(join(projectRoot, fixture));
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(body);
+  } catch (error) {
+    response.writeHead(500).end(String(error));
+  }
+});
+
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const address = server.address();
+const baseUrl = `http://127.0.0.1:${address.port}`;
+
+let context;
+
+try {
+  context = await chromium.launchPersistentContext(profileDir, {
+    channel: "chromium",
+    headless: process.env.KOREA_FIRST_HEADFUL !== "1",
+    args: [
+      `--disable-extensions-except=${extensionPath}`,
+      `--load-extension=${extensionPath}`
+    ]
+  });
+
+  const page = context.pages()[0] || await context.newPage();
+  const pageErrors = [];
+  const executionContexts = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  const cdp = await context.newCDPSession(page);
+  cdp.on("Runtime.executionContextCreated", ({ context: executionContext }) => {
+    executionContexts.push(executionContext);
+  });
+  await cdp.send("Runtime.enable");
+
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+
+  await page.waitForFunction(() => {
+    const select = document.querySelector("#clear-country");
+    return select?.options[1]?.value === "KR";
+  });
+
+  const clearOrder = await page.locator("#clear-country option").evaluateAll(
+    (options) => options.map((option) => option.value)
+  );
+  assert.deepEqual(clearOrder, ["", "KR", "US", "JP"]);
+
+  const helper = page.locator("#uncertain-country + .korea-first-helper");
+  await helper.waitFor();
+  assert.equal(await helper.textContent(), "한국 선택");
+
+  await page.evaluate(() => {
+    const select = document.querySelector("#uncertain-country");
+    window.__koreaFirstEvents = [];
+    select.addEventListener("input", () => window.__koreaFirstEvents.push("input"));
+    select.addEventListener("change", () => window.__koreaFirstEvents.push("change"));
+  });
+  await helper.click();
+  assert.equal(await page.locator("#uncertain-country").inputValue(), "KR");
+  assert.deepEqual(await page.evaluate(() => window.__koreaFirstEvents), ["input", "change"]);
+  assert.equal(await helper.textContent(), "한국 선택 완료");
+  assert.equal(await helper.isDisabled(), true);
+  await page.waitForTimeout(150);
+  assert.equal(await helper.count(), 1);
+  assert.equal(await helper.textContent(), "한국 선택 완료");
+
+  const locationOrder = await page.locator("#event-location option").evaluateAll(
+    (options) => options.map((option) => option.value)
+  );
+  assert.deepEqual(locationOrder, ["", "seoul", "tokyo", "london"]);
+  assert.equal(await page.locator("#event-location + .korea-first-helper").count(), 0);
+
+  const languageOrder = await page.locator("#preferred-language option").evaluateAll(
+    (options) => options.map((option) => option.value)
+  );
+  assert.deepEqual(languageOrder, ["", "EN", "KR", "JA"]);
+  assert.equal(await page.locator("#preferred-language + .korea-first-helper").count(), 0);
+
+  assert.equal(await page.locator("#prefilled-country").inputValue(), "KR");
+  assert.equal(await page.locator("#prefilled-country + .korea-first-helper").count(), 0);
+
+  await page.locator("#add-dynamic").click();
+  await page.waitForFunction(() => {
+    const select = document.querySelector("#dynamic-country");
+    return select?.options[1]?.value === "KR";
+  });
+  const dynamicOrder = await page.locator("#dynamic-country option").evaluateAll(
+    (options) => options.map((option) => option.value)
+  );
+  assert.deepEqual(dynamicOrder, ["", "KR", "US", "AU"]);
+
+  const anonymousSelection = await page.evaluate(() => {
+    const codes = `
+      AF AX AL DZ AS AD AO AI AQ AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM
+      BT BO BQ BA BW BV BR IO BN BG BF BI CV KH CM CA KY CF TD CL CN CX CC CO KM
+      CG CD CK CR CI HR CU CW CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FK FO FJ
+      FI FR GF PF TF GA GM GE DE GH GI GR GL GD GP GU GT GG GN GW GY HT HM VA HN
+      HK HU IS IN ID IR IQ IE IM IL IT JM JP JE JO KZ KE KI KP KR KW KG LA LV LB
+      LS LR LY LI LT LU MO MG MW MY MV ML MT MH MQ MR MU YT MX FM MD MC MN ME MS
+      MA MZ MM NA NR NP NL NC NZ NI NE NG NU NF MK MP NO OM PK PW PS PA PG PY PE
+      PH PN PL PT PR QA RE RO RU RW BL SH KN LC MF PM VC WS SM ST SA SN RS SC SL
+      SG SX SK SI SB SO ZA GS SS ES LK SD SR SJ SE CH SY TW TJ TZ TH TL TG TK TO
+      TT TN TR TM TC TV UG UA AE GB US UM UY UZ VU VE VN VG VI WF EH YE ZM ZW
+    `.trim().split(/\s+/);
+    const names = new Intl.DisplayNames(["en"], { type: "region" });
+    const select = document.createElement("select");
+    select.id = "anonymous-list";
+    for (const [index, code] of codes.entries()) {
+      const option = document.createElement("option");
+      option.value = `value-${index}`;
+      option.textContent = names.of(code);
+      select.appendChild(option);
+    }
+    document.body.appendChild(select);
+    return select.value;
+  });
+  await page.waitForFunction(() => {
+    const select = document.querySelector("#anonymous-list");
+    return select?.options[0]?.textContent === "South Korea";
+  });
+  assert.equal(await page.locator("#anonymous-list").inputValue(), anonymousSelection);
+
+  await page.evaluate(() => {
+    const label = document.createElement("label");
+    label.htmlFor = "localized-country";
+    label.textContent = "국가";
+    const select = document.createElement("select");
+    select.id = "localized-country";
+    select.innerHTML = `
+      <option value="">선택</option>
+      <option value="USA">미국</option>
+      <option value="KOR">대한민국</option>
+      <option value="JPN">일본</option>
+    `;
+    document.body.append(label, select);
+  });
+  await page.waitForFunction(() => {
+    const select = document.querySelector("#localized-country");
+    return select?.options[1]?.textContent.trim() === "대한민국";
+  });
+  assert.deepEqual(
+    await page.locator("#localized-country option").allTextContents(),
+    ["선택", "대한민국", "미국", "일본"]
+  );
+
+  const extensionOrigin = executionContexts.find(
+    (executionContext) => executionContext.name === "Korea First"
+  )?.origin;
+  assert.match(extensionOrigin || "", /^chrome-extension:\/\/[a-z]+$/);
+
+  const popup = await context.newPage();
+  const popupErrors = [];
+  popup.on("pageerror", (error) => popupErrors.push(error.message));
+  await popup.goto(`${extensionOrigin}/popup.html`);
+  const globalToggle = popup.locator("#global-enabled");
+  const globalSlider = popup.locator(".setting-global .slider");
+  await globalToggle.waitFor({ state: "attached" });
+  assert.equal(await globalToggle.isChecked(), true);
+
+  await globalSlider.click();
+  await page.waitForFunction(() => {
+    const select = document.querySelector("#clear-country");
+    return select?.options[1]?.value === "US" &&
+      document.querySelectorAll(".korea-first-helper").length === 0;
+  });
+  assert.equal(await popup.locator("#global-status").textContent(), "꺼짐");
+
+  await globalSlider.click();
+  await page.waitForFunction(() => {
+    const select = document.querySelector("#clear-country");
+    return select?.options[1]?.value === "KR";
+  });
+  assert.equal(await popup.locator("#global-status").textContent(), "켜짐");
+
+  await popup.evaluate((site) => chrome.storage.local.set({ disabledSites: [site] }), baseUrl);
+  await page.waitForFunction(() => {
+    const select = document.querySelector("#clear-country");
+    return select?.options[1]?.value === "US";
+  });
+  await popup.evaluate(() => chrome.storage.local.set({ disabledSites: [] }));
+  await page.waitForFunction(() => {
+    const select = document.querySelector("#clear-country");
+    return select?.options[1]?.value === "KR";
+  });
+  await popup.close();
+
+  await page.screenshot({
+    path: join(outputDir, "local-fixture.png"),
+    fullPage: true
+  });
+
+  assert.deepEqual(pageErrors, []);
+  assert.deepEqual(popupErrors, []);
+  console.log(JSON.stringify({
+    status: "passed",
+    clearOrder,
+    locationOrder,
+    languageOrder,
+    dynamicOrder,
+    anonymousCountryList: "reordered-with-selection-preserved",
+    koreanAlias: "대한민국 matched by text",
+    settings: "global and per-site disable restore original order",
+    screenshot: join(outputDir, "local-fixture.png")
+  }, null, 2));
+} finally {
+  await context?.close();
+  await new Promise((resolve) => server.close(resolve));
+  await rm(profileDir, { recursive: true, force: true });
+}
