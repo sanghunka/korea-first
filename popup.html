@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Korea First</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="popup">
+      <header>
+        <h1>Korea First</h1>
+        <p>국가 드롭다운에서 한국을 먼저 보여줍니다.</p>
+      </header>
+
+      <section class="setting setting-global">
+        <div>
+          <strong>한국 우선 기능</strong>
+          <span id="global-status" class="status">확인 중...</span>
+        </div>
+        <label class="switch" aria-label="한국 우선 기능 켜기 또는 끄기">
+          <input id="global-enabled" type="checkbox">
+          <span class="slider"></span>
+        </label>
+      </section>
+
+      <section class="setting setting-site">
+        <div>
+          <strong>현재 사이트</strong>
+          <span id="site-name" class="site-name">확인 중...</span>
+        </div>
+        <label class="switch" aria-label="현재 사이트에서 기능 켜기 또는 끄기">
+          <input id="site-enabled" type="checkbox" disabled>
+          <span class="slider"></span>
+        </label>
+      </section>
+
+      <p id="message" class="message" role="status"></p>
+      <p class="privacy">모든 처리는 브라우저 안에서만 이루어집니다. 데이터 수집과 외부 전송은 없습니다.</p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

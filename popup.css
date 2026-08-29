@@ -1,0 +1,127 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+body {
+  width: 300px;
+  margin: 0;
+  background: Canvas;
+  color: CanvasText;
+}
+
+.popup {
+  padding: 1rem;
+}
+
+header {
+  margin-bottom: 1rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+header p,
+.privacy,
+.message,
+.site-name,
+.status {
+  color: color-mix(in srgb, CanvasText 65%, transparent);
+}
+
+header p {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid color-mix(in srgb, CanvasText 15%, transparent);
+}
+
+.setting strong,
+.site-name,
+.status {
+  display: block;
+}
+
+.setting strong {
+  font-size: 0.9rem;
+}
+
+.site-name,
+.status {
+  max-width: 210px;
+  margin-top: 0.2rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+
+.switch input {
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #777;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.slider::before {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 3px;
+  bottom: 3px;
+  border-radius: 50%;
+  background: white;
+  content: "";
+  transition: transform 120ms ease;
+}
+
+.switch input:checked + .slider {
+  background: #1677ff;
+}
+
+.switch input:checked + .slider::before {
+  transform: translateX(16px);
+}
+
+.switch input:disabled + .slider {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.message {
+  min-height: 1.1rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.75rem;
+}
+
+.privacy {
+  margin: 0.9rem 0 0;
+  font-size: 0.7rem;
+  line-height: 1.45;
+}

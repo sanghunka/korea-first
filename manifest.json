@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Korea First",
+  "version": "0.1.0",
+  "description": "Put South Korea first in country and territory dropdowns.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "action": {
+    "default_title": "Korea First",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}
