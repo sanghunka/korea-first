@@ -71,6 +71,7 @@ AF AX AL DZ AS AD AO AI AQ AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM BT BO
 
 const originalOrders = new WeakMap();
 const observedRoots = new WeakSet();
+const helperControllers = new WeakMap();
 let currentState = { ...DEFAULT_STATE };
 let scanTimer = 0;
 
@@ -388,27 +389,98 @@ function getHelperButton(select) {
 
 function removeHelperButton(select) {
   getHelperButton(select)?.remove();
+  helperControllers.get(select)?.abort();
+  helperControllers.delete(select);
+}
+
+function getHelperPalette(select) {
+  let element = select;
+
+  while (element) {
+    const color = getComputedStyle(element).backgroundColor;
+    const channels = color.match(/[\d.]+/g)?.map(Number);
+
+    if (channels?.length >= 3 && (channels[3] ?? 1) > 0.05) {
+      const [red, green, blue] = channels;
+      const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
+      if (luminance < 0.45) {
+        return {
+          background: "#1f2937",
+          backgroundHover: "#344054",
+          border: "#475467",
+          color: "#f8fafc",
+          focus: "#84adff"
+        };
+      }
+      break;
+    }
+
+    element = element.parentElement;
+  }
+
+  return {
+    background: "#ffffff",
+    backgroundHover: "#f8fafc",
+    border: "#c7cdd4",
+    color: "#344054",
+    focus: "#2563eb"
+  };
 }
 
 function addHelperButton(select, koreaOption) {
   if (getHelperButton(select)) return;
 
   const button = document.createElement("button");
+  const controller = new AbortController();
+  const palette = getHelperPalette(select);
   button.type = "button";
   button.className = HELPER_CLASS;
   button.textContent = "한국 선택";
   button.setAttribute("aria-label", "한국을 선택");
   button.style.cssText = [
-    "margin-inline-start: 0.5rem",
-    "padding: 0.25rem 0.5rem",
-    "border: 1px solid currentColor",
-    "border-radius: 0.25rem",
-    "background: transparent",
-    "color: inherit",
-    "font: inherit",
+    "all: initial",
+    "appearance: none",
+    "box-sizing: border-box",
+    "display: inline-flex",
+    "align-items: center",
+    "justify-content: center",
+    "vertical-align: middle",
+    "height: 28px",
+    "min-width: 88px",
+    "margin: 0 0 0 6px",
+    "padding: 0 10px",
+    `border: 1px solid ${palette.border}`,
+    "border-radius: 6px",
+    `background: ${palette.background}`,
+    `color: ${palette.color}`,
+    "box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08)",
+    "font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+    "font-size: 13px",
+    "font-weight: 500",
+    "line-height: 1",
+    "letter-spacing: normal",
+    "text-align: center",
+    "text-decoration: none",
+    "text-transform: none",
     "cursor: pointer",
-    "white-space: nowrap"
+    "white-space: nowrap",
+    "transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease"
   ].join(";");
+
+  button.addEventListener("mouseenter", () => {
+    if (!button.disabled) button.style.background = palette.backgroundHover;
+  }, { signal: controller.signal });
+  button.addEventListener("mouseleave", () => {
+    button.style.background = palette.background;
+  }, { signal: controller.signal });
+  button.addEventListener("focus", () => {
+    button.style.boxShadow = button.matches(":focus-visible")
+      ? `0 0 0 2px ${palette.focus}`
+      : "0 1px 2px rgba(16, 24, 40, 0.08)";
+  }, { signal: controller.signal });
+  button.addEventListener("blur", () => {
+    button.style.boxShadow = "0 1px 2px rgba(16, 24, 40, 0.08)";
+  }, { signal: controller.signal });
 
   button.addEventListener("click", (event) => {
     event.preventDefault();
@@ -418,13 +490,22 @@ function addHelperButton(select, koreaOption) {
     select.value = koreaOption.value;
     select.dispatchEvent(new Event("input", { bubbles: true }));
     select.dispatchEvent(new Event("change", { bubbles: true }));
-    button.dataset.completed = "true";
-    button.textContent = "한국 선택 완료";
-    button.disabled = true;
-    button.style.cursor = "default";
-  });
+    button.dataset.activated = "true";
+    button.textContent = "한국 선택됨";
+    button.setAttribute("aria-label", "한국이 선택되어 있습니다");
+  }, { signal: controller.signal });
+
+  select.addEventListener("change", () => {
+    const isKoreaSelected = select.value === koreaOption.value;
+    button.textContent = isKoreaSelected ? "한국 선택됨" : "한국 선택";
+    button.setAttribute(
+      "aria-label",
+      isKoreaSelected ? "한국이 선택되어 있습니다" : "한국을 선택"
+    );
+  }, { signal: controller.signal });
 
   select.after(button);
+  helperControllers.set(select, controller);
 }
 
 function getSiteKey() {
@@ -459,9 +540,7 @@ function processSelect(select) {
 
   if (select.value) {
     const helper = getHelperButton(select);
-    const completedForKorea =
-      helper?.dataset.completed === "true" && select.value === koreaOption.value;
-    if (!completedForKorea) removeHelperButton(select);
+    if (helper?.dataset.activated !== "true") removeHelperButton(select);
     return;
   }
 

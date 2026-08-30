@@ -5,8 +5,71 @@
     <title>Korea First extension E2E fixture</title>
     <style>
       body { max-width: 48rem; margin: 2rem auto; font: 16px system-ui, sans-serif; }
-      label, select { display: block; margin: 0.4rem 0; }
+      label { display: block; margin: 0.4rem 0; }
+      select { display: inline-block; margin: 0.4rem 0; }
       section { margin: 2rem 0; padding: 1rem; border: 1px solid #ccc; }
+      .theme-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+        gap: 1rem;
+      }
+      .theme-card {
+        padding: 1rem;
+        border-radius: 0.75rem;
+      }
+      .theme-card h3 { margin: 0 0 0.75rem; font-size: 1rem; }
+      .theme-card label { margin-top: 0; }
+      .theme-card select {
+        height: 36px;
+        margin: 0;
+        padding: 0 2rem 0 0.75rem;
+        border-radius: 6px;
+        font: 14px system-ui, sans-serif;
+      }
+      .theme-light {
+        border: 1px solid #d0d5dd;
+        background: #ffffff;
+        color: #101828;
+      }
+      .theme-light select {
+        border: 1px solid #98a2b3;
+        background: #ffffff;
+        color: #101828;
+      }
+      .theme-dark {
+        border: 1px solid #344054;
+        background: #101828;
+        color: #f8fafc;
+      }
+      .theme-dark select {
+        border: 1px solid #667085;
+        background: #1f2937;
+        color: #f8fafc;
+      }
+      .theme-navy {
+        border: 1px solid #20456f;
+        background: #0b1f3a;
+        color: #ffffff;
+      }
+      .theme-navy select {
+        height: 42px;
+        border: 1px solid #4f739b;
+        border-radius: 10px;
+        background: #122b4a;
+        color: #ffffff;
+      }
+      .theme-warm {
+        border: 1px solid #fed7aa;
+        background: #fff7ed;
+        color: #7c2d12;
+      }
+      .theme-warm select {
+        height: 32px;
+        border: 1px solid #fdba74;
+        border-radius: 3px;
+        background: #fffbeb;
+        color: #7c2d12;
+      }
     </style>
   </head>
   <body>
@@ -30,6 +93,52 @@
         <option value="KR">Republic of Korea</option>
         <option value="CA">Canada</option>
       </select>
+    </section>
+
+    <section id="helper-theme-gallery">
+      <h2>Helper button theme gallery</h2>
+      <div class="theme-grid">
+        <div class="theme-card theme-light">
+          <h3>Light form</h3>
+          <label for="theme-light-country">Where are you from?</label>
+          <select id="theme-light-country" name="choice">
+            <option value="">Choose one</option>
+            <option value="US">United States</option>
+            <option value="KR">Republic of Korea</option>
+            <option value="CA">Canada</option>
+          </select>
+        </div>
+        <div class="theme-card theme-dark">
+          <h3>Dark dashboard</h3>
+          <label for="theme-dark-country">Where are you from?</label>
+          <select id="theme-dark-country" name="choice">
+            <option value="">Choose one</option>
+            <option value="US">United States</option>
+            <option value="KR">Republic of Korea</option>
+            <option value="CA">Canada</option>
+          </select>
+        </div>
+        <div class="theme-card theme-navy">
+          <h3>Navy brand</h3>
+          <label for="theme-navy-country">Where are you from?</label>
+          <select id="theme-navy-country" name="choice">
+            <option value="">Choose one</option>
+            <option value="US">United States</option>
+            <option value="KR">Republic of Korea</option>
+            <option value="CA">Canada</option>
+          </select>
+        </div>
+        <div class="theme-card theme-warm">
+          <h3>Warm compact form</h3>
+          <label for="theme-warm-country">Where are you from?</label>
+          <select id="theme-warm-country" name="choice">
+            <option value="">Choose one</option>
+            <option value="US">United States</option>
+            <option value="KR">Republic of Korea</option>
+            <option value="CA">Canada</option>
+          </select>
+        </div>
+      </div>
     </section>
 
     <section>

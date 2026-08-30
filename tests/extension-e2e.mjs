@@ -80,6 +80,76 @@ try {
   const helper = page.locator("#uncertain-country + .korea-first-helper");
   await helper.waitFor();
   assert.equal(await helper.textContent(), "한국 선택");
+  const helperLayout = await page.locator("#uncertain-country").evaluate((select) => {
+    const button = select.nextElementSibling;
+    const selectRect = select.getBoundingClientRect();
+    const buttonRect = button.getBoundingClientRect();
+    return {
+      buttonHeight: buttonRect.height,
+      buttonLeft: buttonRect.left,
+      fontSize: getComputedStyle(button).fontSize,
+      overlapsVertically:
+        buttonRect.top < selectRect.bottom && buttonRect.bottom > selectRect.top,
+      selectRight: selectRect.right
+    };
+  });
+  assert.equal(helperLayout.buttonLeft >= helperLayout.selectRight + 5, true);
+  assert.equal(helperLayout.overlapsVertically, true);
+  assert.equal(helperLayout.buttonHeight, 28);
+  assert.equal(helperLayout.fontSize, "13px");
+  const helperStyleBeforeClick = await helper.evaluate((button) => {
+    const rect = button.getBoundingClientRect();
+    const style = getComputedStyle(button);
+    return {
+      boxShadow: style.boxShadow,
+      fontFamily: style.fontFamily,
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      height: rect.height,
+      lineHeight: style.lineHeight,
+      width: rect.width
+    };
+  });
+  await page.locator("#uncertain-country").locator("..").screenshot({
+    path: join(outputDir, "helper-button.png")
+  });
+
+  await page.waitForFunction(() =>
+    document.querySelectorAll("#helper-theme-gallery .korea-first-helper").length === 4
+  );
+  const helperThemes = await page.locator("#helper-theme-gallery .theme-card").evaluateAll(
+    (cards) => cards.map((card) => {
+      const select = card.querySelector("select");
+      const button = card.querySelector(".korea-first-helper");
+      const selectRect = select.getBoundingClientRect();
+      const buttonRect = button.getBoundingClientRect();
+      const buttonStyle = getComputedStyle(button);
+      return {
+        background: buttonStyle.backgroundColor,
+        buttonHeight: buttonRect.height,
+        buttonLeft: buttonRect.left,
+        color: buttonStyle.color,
+        overlapsVertically:
+          buttonRect.top < selectRect.bottom && buttonRect.bottom > selectRect.top,
+        selectRight: selectRect.right,
+        theme: card.className
+      };
+    })
+  );
+  assert.equal(helperThemes.every((theme) => theme.buttonHeight === 28), true);
+  assert.equal(
+    helperThemes.every((theme) =>
+      theme.buttonLeft >= theme.selectRight + 5 && theme.overlapsVertically
+    ),
+    true
+  );
+  assert.deepEqual(
+    helperThemes.map(({ background }) => background),
+    ["rgb(255, 255, 255)", "rgb(31, 41, 55)", "rgb(31, 41, 55)", "rgb(255, 255, 255)"]
+  );
+  await page.locator("#helper-theme-gallery").screenshot({
+    path: join(outputDir, "helper-themes.png")
+  });
 
   await page.evaluate(() => {
     const select = document.querySelector("#uncertain-country");
@@ -90,11 +160,53 @@ try {
   await helper.click();
   assert.equal(await page.locator("#uncertain-country").inputValue(), "KR");
   assert.deepEqual(await page.evaluate(() => window.__koreaFirstEvents), ["input", "change"]);
-  assert.equal(await helper.textContent(), "한국 선택 완료");
-  assert.equal(await helper.isDisabled(), true);
+  assert.equal(await helper.textContent(), "한국 선택됨");
+  assert.equal(await helper.isDisabled(), false);
+  await page.waitForTimeout(150);
+  const helperStyleAfterClick = await helper.evaluate((button) => {
+    const rect = button.getBoundingClientRect();
+    const style = getComputedStyle(button);
+    return {
+      boxShadow: style.boxShadow,
+      fontFamily: style.fontFamily,
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      height: rect.height,
+      lineHeight: style.lineHeight,
+      width: rect.width
+    };
+  });
+  assert.deepEqual(
+    {
+      fontFamily: helperStyleAfterClick.fontFamily,
+      fontSize: helperStyleAfterClick.fontSize,
+      fontWeight: helperStyleAfterClick.fontWeight,
+      height: helperStyleAfterClick.height,
+      lineHeight: helperStyleAfterClick.lineHeight,
+      width: helperStyleAfterClick.width
+    },
+    {
+      fontFamily: helperStyleBeforeClick.fontFamily,
+      fontSize: helperStyleBeforeClick.fontSize,
+      fontWeight: helperStyleBeforeClick.fontWeight,
+      height: helperStyleBeforeClick.height,
+      lineHeight: helperStyleBeforeClick.lineHeight,
+      width: helperStyleBeforeClick.width
+    }
+  );
+  assert.equal(helperStyleAfterClick.boxShadow, helperStyleBeforeClick.boxShadow);
+  await page.locator("#uncertain-country").locator("..").screenshot({
+    path: join(outputDir, "helper-button-selected.png")
+  });
+  await page.locator("#uncertain-country").selectOption("US");
+  assert.equal(await helper.textContent(), "한국 선택");
+  assert.equal(await helper.isDisabled(), false);
+  await helper.click();
+  assert.equal(await page.locator("#uncertain-country").inputValue(), "KR");
+  assert.equal(await helper.textContent(), "한국 선택됨");
   await page.waitForTimeout(150);
   assert.equal(await helper.count(), 1);
-  assert.equal(await helper.textContent(), "한국 선택 완료");
+  assert.equal(await helper.textContent(), "한국 선택됨");
 
   const locationOrder = await page.locator("#event-location option").evaluateAll(
     (options) => options.map((option) => option.value)
