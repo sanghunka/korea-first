@@ -13,7 +13,22 @@ const CUSTOM_SELECT_SELECTOR = [
   "sp-picker"
 ].join(", ");
 const CUSTOM_OPTION_SELECTOR = "md-select-option, sl-option, sp-menu-item";
-const KOREA_ALIASES = new Set([
+const REGION_NAME_LOCALES = Object.freeze([
+  "en",
+  "es",
+  "de",
+  "ja",
+  "fr",
+  "pt",
+  "ru",
+  "it",
+  "nl",
+  "pl",
+  "zh-Hans",
+  "zh-Hant",
+  "ko"
+]);
+const BASE_KOREA_ALIASES = Object.freeze([
   "south korea",
   "korea south",
   "republic korea",
@@ -23,12 +38,31 @@ const KOREA_ALIASES = new Set([
   "korea the republic of",
   "korea the republic",
   "korea south korea",
+  "corea del sur",
+  "corea de sur",
+  "republica de corea",
   "대한민국",
-  "한국"
+  "한국",
+  "남한",
+  "韩国",
+  "南韩",
+  "韓國",
+  "南韓"
+]);
+const BASE_NORTH_KOREA_ALIASES = Object.freeze([
+  "north korea",
+  "democratic peoples republic of korea",
+  "korea democratic peoples republic of",
+  "korea democratic",
+  "corea del norte",
+  "corea de norte",
+  "republica popular democratica de corea",
+  "북한",
+  "북조선"
 ]);
 
-const COUNTRY_TERMS = /\b(countr(?:y|ies)|territor(?:y|ies)|nations?|nationalit(?:y|ies))\b|국가|국적|영토/i;
-const COUNTRY_ATTRIBUTE_TERMS = /countr(?:y|ies)|territor(?:y|ies)|nations?|nationalit(?:y|ies)/i;
+const COUNTRY_TERMS = /\b(countr(?:y|ies)|territor(?:y|ies)|nations?|nationalit(?:y|ies)|pais(?:es)?|pays|land|paese|paesi|kraj|kraje)\b|страна|страны|国|國|국가|국적|영토/i;
+const COUNTRY_ATTRIBUTE_TERMS = COUNTRY_TERMS;
 const NON_COUNTRY_TERMS = /\b(city|state|province|region|location|venue|language|currency|timezone|role|industry|job|occupation)\b|도시|지역|언어|통화|직업/i;
 
 const ISO_REGION_CODES = `
@@ -48,24 +82,43 @@ function normalize(value) {
     .toLowerCase()
     .replace(/[’']/g, "")
     .replace(/&/g, " and ")
-    .replace(/[^a-z0-9가-힣]+/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
     .replace(/\s+/g, " ");
 }
 
+function makeRegionNameSet(regionCode, aliases) {
+  const names = new Set(aliases.map(normalize).filter(Boolean));
+
+  for (const locale of REGION_NAME_LOCALES) {
+    try {
+      const displayNames = new Intl.DisplayNames([locale], { type: "region" });
+      const name = displayNames.of(regionCode);
+      if (name) names.add(normalize(name));
+    } catch {
+      // Continue when a browser lacks one requested locale.
+    }
+  }
+
+  return names;
+}
+
+const KOREA_ALIASES = makeRegionNameSet("KR", BASE_KOREA_ALIASES);
+const NORTH_KOREA_ALIASES = makeRegionNameSet("KP", BASE_NORTH_KOREA_ALIASES);
+
 function makeCountryNameSet() {
   const names = new Set(KOREA_ALIASES);
 
-  try {
-    for (const locale of ["en", "ko"]) {
+  for (const locale of REGION_NAME_LOCALES) {
+    try {
       const displayNames = new Intl.DisplayNames([locale], { type: "region" });
       for (const code of ISO_REGION_CODES) {
         const name = displayNames.of(code);
         if (name) names.add(normalize(name));
       }
+    } catch {
+      // Other locales and metadata signals still provide a useful fallback.
     }
-  } catch {
-    // The alias set and metadata signals still provide a useful fallback.
   }
 
   return names;
@@ -111,17 +164,26 @@ function getChoiceCodes(choice) {
     .filter(Boolean);
 }
 
+function matchesAnyAlias(text, aliases) {
+  for (const alias of aliases) {
+    if (
+      text === alias ||
+      text.startsWith(`${alias} `) ||
+      text.endsWith(` ${alias}`) ||
+      text.includes(` ${alias} `)
+    ) return true;
+  }
+  return false;
+}
+
 function isKoreaChoice(choice) {
   const text = getChoiceText(choice);
   const codes = getChoiceCodes(choice);
 
   if (codes.includes("KR")) return true;
-  if (KOREA_ALIASES.has(text)) return true;
-  if (/north korea|democratic peoples republic|korea democratic/i.test(text)) return false;
+  if (matchesAnyAlias(text, NORTH_KOREA_ALIASES)) return false;
 
-  return [...KOREA_ALIASES].some(
-    (alias) => alias.length >= 4 && text.includes(alias)
-  );
+  return matchesAnyAlias(text, KOREA_ALIASES);
 }
 
 function isKnownCountryChoice(choice) {

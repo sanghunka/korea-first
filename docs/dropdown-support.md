@@ -31,6 +31,19 @@ For every supported architecture:
 7. Process controls and options added after initial page load.
 8. Restore extension-owned ordering and helpers when the extension or current site is disabled.
 
+## Multilingual South Korea matching
+
+The standard-name locale set is based on the [W3Techs website content-language ranking for August 2026](https://w3techs.com/technologies/overview/content_language): English, Spanish, German, Japanese, French, Portuguese, Russian, Italian, Dutch, and Polish. Korea First additionally includes Korean and both Simplified and Traditional Chinese because they are directly relevant to the product.
+
+The extension asks `Intl.DisplayNames` for the standard `KR` and `KP` region names in each locale. This keeps standard translations aligned with the browser instead of maintaining a duplicated translation table. Explicit aliases cover names that the standard data does not provide:
+
+- Korean: `한국`, `남한`
+- Spanish compatibility: `Corea de Sur`
+- Common reordered English forms such as `Korea, Republic of`
+- Additional Chinese forms: `南韩`, `韓國`, `南韓`
+
+Unicode-aware normalization preserves Japanese, Chinese, Cyrillic, and other scripts while removing punctuation and diacritics for comparison. Alias matching uses normalized token boundaries, so decorated labels such as `남한 (+82)` match while longer unrelated words are not matched merely because they contain the same characters. Localized North Korea names are generated from `KP` and explicitly rejected before a text match can be accepted. Country-field detection recognizes the corresponding localized field terms, including `País`, `Pays`, `Land`, `Страна`, `国`, `國`, and `국가`, so support does not depend on an English `name="country"` attribute.
+
 ## Architecture matrix
 
 ### 1. Native HTML select
@@ -143,7 +156,7 @@ Command:
 npm run test:e2e
 ```
 
-The suite launches Chrome for Testing with the unpacked extension and serves local fixtures over HTTP. It asserts exact option order, preserved values and multiple selections, emitted input/change events, dynamic insertion, disabled-state restoration, negative controls, `optgroup`, grouped ARIA options, portals, virtual-search delegation, datalist, open Shadow DOM, same-origin frames, cross-origin frames, global disable, and per-site disable.
+The suite launches Chrome for Testing with the unpacked extension and serves local fixtures over HTTP. It asserts exact option order, preserved values and multiple selections, emitted input/change events, dynamic insertion, disabled-state restoration, negative controls, `optgroup`, grouped ARIA options, portals, virtual-search delegation, datalist, open Shadow DOM, same-origin frames, cross-origin frames, global disable, per-site disable, decorated Korean and Spanish aliases, standard South Korea names across all supported locales, and localized North Korea exclusions.
 
 ### Live architecture audit
 
@@ -162,7 +175,7 @@ The audit uses Chrome for Testing with the unpacked extension. It currently cont
 
 Each case writes a screenshot and a machine-readable report to `test-results/architectures/`.
 
-The MUI page emitted one `Cannot read properties of null (reading 'src')` error while the country assertion still passed. The audit records it for follow-up without attributing it to the page or extension. No deterministic fixture or other live architecture case emitted a page error.
+An earlier MUI run emitted one intermittent `Cannot read properties of null (reading 'src')` error while the country assertion still passed. The final multilingual-support audit did not reproduce it, and all eight architecture cases completed without a page error.
 
 ### Native-site audit
 
@@ -203,6 +216,9 @@ The gstack browser is used before adding a live case. Inspection records accessi
 | ARIA restoration | Restoring a `div[role=listbox]` threw when reading `.options` | Native selection restoration is type-specific; ARIA nodes restore cleanly |
 | Slotted web-component options | Light-DOM custom options were ignored | Material, Shoelace, and Spectrum option elements reorder |
 | Real custom-element metadata | Live controls stayed medium-confidence because `name` was not reflected consistently as a property | Detector reads both DOM attributes and JavaScript properties |
+| Decorated short Korean alias | `남한 (+82)` stayed in its original position | Boundary-aware matching supports `남한` and decorated short Korean aliases |
+| Spanish compatibility alias | `Corea de Sur (+82)` stayed in its original position | Standard and observed Spanish variants match without a `KR` option value |
+| Multilingual standard names and fields | Non-English Latin, Japanese, Chinese, and Cyrillic labels stayed in place or were stripped during normalization; fully localized field metadata was not detected | `Intl.DisplayNames` supplies standard `KR` and `KP` names, Unicode-aware normalization preserves every supported script, and localized country terms identify the field without English metadata |
 
 ## Known boundaries
 

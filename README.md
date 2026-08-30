@@ -1,97 +1,85 @@
 # Korea First
 
-국가 및 지역 드롭다운에서 대한민국을 가장 먼저 찾을 수 있게 해주는 Chrome 계열 브라우저 확장 프로그램입니다.
+Korea First is a privacy-friendly browser extension that makes South Korea easier to find in country and region dropdowns.
 
-## 해결하는 문제
+## What it does
 
-웹사이트마다 대한민국을 다음처럼 다르게 표기합니다.
+Country controls use many labels and UI architectures. Korea First detects country fields, finds the existing South Korea option, and moves or presents it near the top without creating a replacement value.
 
-- South Korea
-- Republic of Korea
-- Korea, Republic of
-- Korea, South
+Version 0.2.1 supports:
 
-이 표기들은 국가 목록의 서로 다른 위치에 흩어질 수 있습니다. Korea First는 국가 드롭다운을 판별한 뒤 한국 항목을 placeholder 바로 아래로 이동합니다.
+- Native HTML `<select>` controls.
+- ARIA listboxes and comboboxes.
+- React, Vue, and other framework-rendered controls.
+- Dropdowns rendered in portals or added after page load.
+- Same-origin and cross-origin frames where extension access is permitted.
+- Shadow DOM controls, including dynamically attached open shadow roots.
+- Common South Korea labels in 13 locales, explicit compatibility aliases, and ISO value `KR`.
+- Localized North Korea exclusions to prevent false matches.
 
-## P1 지원 범위
+The full architecture matrix and live test evidence are documented in [docs/dropdown-support.md](docs/dropdown-support.md).
 
-- Chrome, Brave, Edge 등 Chromium 기반 브라우저
-- `http://` 및 `https://` 웹페이지
-- 일반 HTML `<select>` 요소
-- 한 페이지에 있는 모든 국가 및 지역 드롭다운
-- JavaScript로 나중에 추가되는 드롭다운
-- 한국 표기 별칭과 ISO 지역 코드 `KR` 인식
+## Detection and behavior
 
-다음 단계에서 커스텀 드롭다운을 지원할 수 있도록 설계했지만, 현재 P1에서는 지원하지 않습니다.
+The extension combines several signals rather than trusting one exact label:
 
-## 동작 방식
+1. `autocomplete="country"` or `autocomplete="country-name"`.
+2. Country-related terms in labels, ARIA metadata, `name`, `id`, and class attributes.
+3. Option lists that resemble real country lists.
+4. ISO alpha-2 option values.
+5. Negative signals for unrelated fields such as city, language, currency, and job role.
 
-확장 프로그램은 국가 드롭다운 여부를 여러 신호로 판별합니다.
+High-confidence controls are handled automatically. Medium-confidence empty controls receive a compact `한국 선택` helper button. Low-confidence controls are left unchanged. Existing selections are preserved.
 
-1. `autocomplete="country"` 속성
-2. 연결된 label, `name`, `id`, `aria-label`의 국가 관련 단어
-3. 옵션 목록이 실제 국가명으로 이루어져 있는지 여부
-4. ISO 지역 코드 형태의 option value
-5. 도시, 직업, 언어 등 비국가 필드 단서
+## Privacy
 
-판별 결과는 세 가지입니다.
+- No server or backend.
+- No collection of visited URLs, form values, or selections.
+- No analytics, advertising, remote logging, or external network requests.
+- Only extension settings and per-site disable rules are stored locally.
 
-- 확실한 국가 드롭다운: 한국을 자동으로 placeholder 바로 아래에 배치
-- 국가일 가능성이 있는 드롭다운: 옆에 `한국 선택` 버튼 표시
-- 국가일 가능성이 낮은 드롭다운: 아무것도 변경하지 않음
+See the [privacy policy](PRIVACY.md) for details.
 
-이미 값이 선택된 드롭다운에는 `한국 선택` 버튼을 표시하지 않습니다. 버튼을 누르면 한국을 선택하고 `input`, `change` 이벤트를 발생시켜 사이트가 변경을 인식하게 합니다.
+## Local installation
 
-## 개인정보 보호
+1. Open `chrome://extensions` in Chrome, Brave, Edge, or another Chromium browser.
+2. Enable Developer mode.
+3. Choose **Load unpacked**.
+4. Select this repository directory.
+5. Refresh the page you want to test.
 
-- 서버와 백엔드가 없습니다.
-- 방문 URL, 폼 입력값, 선택값을 수집하지 않습니다.
-- 분석 도구, 광고, 원격 로그가 없습니다.
-- 외부 네트워크 요청을 보내지 않습니다.
-- 설정과 사이트별 비활성화 목록만 Chrome의 로컬 저장소에 저장합니다.
+The broad page-access permission is required so the extension can run automatically on ordinary web pages. Data obtained through that permission is neither retained nor transmitted.
 
-자세한 내용은 [개인정보처리방침](PRIVACY.md)을 확인하세요.
+## Tests
 
-## 로컬 설치
-
-1. Chrome 계열 브라우저에서 `chrome://extensions`를 엽니다.
-2. 오른쪽 위의 개발자 모드를 켭니다.
-3. `압축해제된 확장 프로그램을 로드`를 클릭합니다.
-4. 이 저장소의 폴더를 선택합니다.
-5. 테스트할 웹페이지를 새로고침합니다.
-
-Chrome이 표시하는 웹페이지 접근 권한은 모든 일반 웹페이지에서 자동 실행하기 위해 필요합니다. 확장 프로그램은 해당 권한으로 얻은 데이터를 저장하거나 외부로 전송하지 않습니다.
-
-## 테스트 페이지
-
-`test-fixture.html`에는 다음 상황을 확인할 수 있는 테스트용 드롭다운이 있습니다.
-
-- 명확한 국가 드롭다운의 자동 정렬
-- 애매한 국가 드롭다운의 `한국 선택` 버튼
-- 국가가 아닌 드롭다운의 미변경
-- 이미 값이 선택된 국가 드롭다운의 버튼 미표시
-- 동적 DOM 추가
-
-파일 URL에서 테스트하려면 확장 프로그램 상세 화면에서 `파일 URL에 대한 액세스 허용`을 켭니다. 또는 프로젝트 폴더에서 간단한 정적 파일 서버를 실행한 뒤 브라우저로 `http://localhost:8000/test-fixture.html`을 엽니다.
-
-## 자동화 테스트
-
-Playwright 테스트는 실제 unpacked extension을 Chromium에 로드합니다.
+Install dependencies and the Playwright browser once:
 
 ```bash
 npm install
 npx playwright install chromium
+```
+
+Run the deterministic extension suite:
+
+```bash
 npm run test:e2e
 ```
 
-로그인 없이 접근 가능한 외부 사이트의 국가 드롭다운과 비국가 드롭다운을 비교 점검하려면 다음 명령을 실행합니다.
+Run the Chrome for Testing architecture and public-site audits:
 
 ```bash
-npm run test:sites
+npm run cft:audit
+npm run cft:sites
 ```
 
-외부 사이트 테스트 결과와 스크린샷은 `test-results/`에 생성됩니다. 외부 사이트의 접속 제한이나 일시적인 장애는 보고서에 별도로 기록됩니다.
+Open a visible Chrome for Testing session with the unpacked extension:
 
-## 라이선스
+```bash
+npm run cft:run
+```
 
-MIT License로 배포합니다. 자세한 내용은 [LICENSE](LICENSE)를 확인하세요.
+Generated reports and screenshots are written to the ignored `test-results/` directory. Public websites may occasionally block automated access, so blocked observations are recorded separately from behavioral passes.
+
+## License
+
+Distributed under the [MIT License](LICENSE).

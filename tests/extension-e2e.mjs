@@ -286,18 +286,80 @@ try {
     select.innerHTML = `
       <option value="">선택</option>
       <option value="USA">미국</option>
-      <option value="KOR">대한민국</option>
+      <option value="KOR">남한 (+82)</option>
       <option value="JPN">일본</option>
     `;
-    document.body.append(label, select);
+    const spanishLabel = document.createElement("label");
+    spanishLabel.htmlFor = "spanish-country";
+    spanishLabel.textContent = "País";
+    const spanishSelect = document.createElement("select");
+    spanishSelect.id = "spanish-country";
+    spanishSelect.name = "country";
+    spanishSelect.autocomplete = "country";
+    spanishSelect.innerHTML = `
+      <option value="">Seleccione</option>
+      <option value="USA">Estados Unidos</option>
+      <option value="KOR">Corea de Sur (+82)</option>
+      <option value="JPN">Japón</option>
+    `;
+    document.body.append(label, select, spanishLabel, spanishSelect);
+
+    const localizedNames = [
+      ["en", "South Korea", "North Korea", "Country"],
+      ["es", "Corea del Sur", "Corea del Norte", "País"],
+      ["de", "Südkorea", "Nordkorea", "Land"],
+      ["ja", "韓国", "北朝鮮", "国"],
+      ["fr", "Corée du Sud", "Corée du Nord", "Pays"],
+      ["pt", "Coreia do Sul", "Coreia do Norte", "País"],
+      ["ru", "Республика Корея", "КНДР", "Страна"],
+      ["it", "Corea del Sud", "Corea del Nord", "Paese"],
+      ["nl", "Zuid-Korea", "Noord-Korea", "Land"],
+      ["pl", "Korea Południowa", "Korea Północna", "Kraj"],
+      ["zh-Hans", "韩国", "朝鲜", "国家"],
+      ["zh-Hant", "南韓", "北韓", "國家"],
+      ["ko", "대한민국", "북한", "국가"]
+    ];
+    for (const [index, [locale, koreaName, northKoreaName, countryTerm]] of localizedNames.entries()) {
+      const localizedLabel = document.createElement("label");
+      localizedLabel.htmlFor = `multilingual-country-${index}`;
+      localizedLabel.textContent = countryTerm;
+      const localizedSelect = document.createElement("select");
+      localizedSelect.id = `multilingual-country-${index}`;
+      localizedSelect.name = countryTerm;
+      localizedSelect.dataset.locale = locale;
+      localizedSelect.innerHTML = `
+        <option value="">Select</option>
+        <option value="USA">United States</option>
+        <option value="PRK">${northKoreaName}</option>
+        <option value="KOR">${koreaName}</option>
+        <option value="JPN">Japan</option>
+      `;
+      document.body.append(localizedLabel, localizedSelect);
+    }
   });
   await page.waitForFunction(() => {
     const select = document.querySelector("#localized-country");
-    return select?.options[1]?.textContent.trim() === "대한민국";
+    return select?.options[1]?.textContent.trim() === "남한 (+82)";
   });
   assert.deepEqual(
     await page.locator("#localized-country option").allTextContents(),
-    ["선택", "대한민국", "미국", "일본"]
+    ["선택", "남한 (+82)", "미국", "일본"]
+  );
+  assert.deepEqual(
+    await page.locator("#spanish-country option").allTextContents(),
+    ["Seleccione", "Corea de Sur (+82)", "Estados Unidos", "Japón"]
+  );
+  assert.deepEqual(
+    await page.locator("select[data-locale]").evaluateAll((selects) =>
+      selects.map((select) => ({
+        locale: select.dataset.locale,
+        order: [...select.options].map((option) => option.value)
+      }))
+    ),
+    [
+      "en", "es", "de", "ja", "fr", "pt", "ru",
+      "it", "nl", "pl", "zh-Hans", "zh-Hant", "ko"
+    ].map((locale) => ({ locale, order: ["", "KOR", "USA", "PRK", "JPN"] }))
   );
 
   const extensionOrigin = executionContexts.find(
@@ -383,7 +445,8 @@ try {
     languageOrder,
     dynamicOrder,
     anonymousCountryList: "reordered-with-selection-preserved",
-    koreanAlias: "대한민국 matched by text",
+    koreanAlias: "decorated 남한 label matched by text",
+    multilingualAliases: "13 locale variants matched with localized North Korea excluded",
     settings: "global and per-site disable restore original order",
     screenshot: join(outputDir, "local-fixture.png")
   }, null, 2));

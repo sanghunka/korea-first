@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Korea First icon">
+  <rect width="1024" height="1024" rx="220" fill="#0B1F3A"/>
+  <circle cx="512" cy="512" r="360" fill="#0047A0"/>
+  <path
+    fill="#CD2E3A"
+    d="M152 512A360 360 0 0 1 872 512A180 180 0 0 0 512 512A180 180 0 0 1 152 512Z"
+  />
+</svg>

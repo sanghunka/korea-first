@@ -4,7 +4,7 @@
 
 Korea First is a privacy-first Chrome-family extension that makes South Korea easier to find in country and territory dropdowns.
 
-The P1 release supports native HTML `<select>` controls only. Custom dropdowns are explicitly deferred to P2.
+Version 0.1.0 established native HTML `<select>` support. Version 0.2.0 expands the same detection and matching behavior to modern custom dropdown architectures.
 
 ## 2. Problem
 
@@ -22,9 +22,10 @@ Websites use different names for South Korea, including `South Korea`, `Republic
 - Give users global and per-site controls.
 - Collect no extension-specific data and make no external network requests.
 
-## 4. Non-goals for P1
+## 4. Non-goals
 
-- Custom React, Vue, or other non-native dropdown widgets.
+- Closed shadow roots that do not expose an observable accessibility surface.
+- Controls inside frames that browser extension policy does not permit the extension to access.
 - Support for countries other than South Korea as a user-configurable preference.
 - Automatic selection of South Korea without an explicit user action.
 - A backend, account system, analytics pipeline, advertising, or remote configuration.
@@ -45,8 +46,8 @@ The content script runs automatically on `http` and `https` pages. It may run in
 The detector must combine metadata and option-list signals instead of relying on one exact label. Signals include:
 
 - `autocomplete="country"` or `autocomplete="country-name"`.
-- Country-related terms in an associated label or ARIA label.
-- Country-related terms in `name`, `id`, or class attributes.
+- Country-related terms in an associated label or ARIA label, including supported localized equivalents such as `País`, `Pays`, `Страна`, `国`, and `국가`.
+- Country-related terms in `name`, `id`, or class attributes, including the same normalized localized equivalents.
 - A high proportion of options matching browser-generated ISO region names.
 - ISO alpha-2 option values.
 - Negative signals for city, state, language, currency, role, and similar fields.
@@ -55,7 +56,9 @@ The detector must return `high`, `medium`, or `none` confidence.
 
 ### FR-3. South Korea matching
 
-The matcher must recognize common English and Korean labels, including:
+The matcher must recognize the browser-generated South Korea display name for English, Spanish, German, Japanese, French, Portuguese, Russian, Italian, Dutch, Polish, Simplified Chinese, Traditional Chinese, and Korean. This covers the current top ten website content languages, plus Chinese and Korean.
+
+The matcher must also recognize common, colloquial, and real-world compatibility labels, including:
 
 - `South Korea`
 - `Republic of Korea`
@@ -63,7 +66,13 @@ The matcher must recognize common English and Korean labels, including:
 - `Korea, South`
 - `대한민국`
 - `한국`
+- `남한`
+- `Corea del Sur`
+- `Corea de Sur`
+- `República de Corea`
 - ISO value `KR`
+
+Matching must preserve Unicode letters from every supported script, tolerate surrounding flags, calling codes, and other punctuation, and exclude the corresponding localized names for North Korea.
 
 The matcher must not inject a replacement option when no South Korea option exists.
 
@@ -129,6 +138,8 @@ When the extension is disabled globally or for the current site, remove helper b
 
 - On a page with a long native country list, South Korea appears immediately below the placeholder.
 - `South Korea`, `Republic of Korea`, `Korea, Republic of`, and an option with value `KR` are recognized.
+- Standard South Korea names in every supported locale, plus documented compatibility aliases, are recognized without requiring a `KR` value.
+- Localized North Korea names are not selected as South Korea.
 - A non-country selector such as event location or job role is not modified.
 - A medium-confidence selector shows one adjacent `한국 선택` button only when empty.
 - Clicking the button selects South Korea and fires both required events.
@@ -140,7 +151,8 @@ When the extension is disabled globally or for the current site, remove helper b
 
 ## 10. Future Work
 
-- P2 support for custom dropdown widgets.
+- Additional compatibility aliases supported by reproducible real-world evidence.
+- Automated regression coverage for newly encountered dropdown architectures.
 - Optional user-configurable preferred countries.
 - More precise site-specific adapters only when generic detection fails.
 - Accessibility and visual regression testing across more Chrome-family browsers.
