@@ -1,85 +1,85 @@
 # Korea First
 
-Korea First is a privacy-friendly browser extension that makes South Korea easier to find in country and region dropdowns.
+국가 및 지역 드롭다운에서 대한민국을 더 쉽고 빠르게 찾을 수 있게 해주는 개인정보 보호 중심의 Chromium 브라우저 확장 프로그램입니다.
 
-## What it does
+## 주요 기능
 
-Country controls use many labels and UI architectures. Korea First detects country fields, finds the existing South Korea option, and moves or presents it near the top without creating a replacement value.
+웹사이트의 국가 선택 UI는 서로 다른 표기와 구조를 사용합니다. Korea First는 국가 선택 필드를 판별하고, 기존 대한민국 항목을 찾아 새로운 값을 만들지 않은 채 목록 상단으로 이동하거나 쉽게 선택할 수 있게 표시합니다.
 
-Version 0.2.1 supports:
+버전 0.2.1은 다음 환경을 지원합니다.
 
-- Native HTML `<select>` controls.
-- ARIA listboxes and comboboxes.
-- React, Vue, and other framework-rendered controls.
-- Dropdowns rendered in portals or added after page load.
-- Same-origin and cross-origin frames where extension access is permitted.
-- Shadow DOM controls, including dynamically attached open shadow roots.
-- Common South Korea labels in 13 locales, explicit compatibility aliases, and ISO value `KR`.
-- Localized North Korea exclusions to prevent false matches.
+- 기본 HTML `<select>` 요소
+- ARIA listbox와 combobox
+- React, Vue 등 프레임워크가 렌더링한 컨트롤
+- 포털에 렌더링되거나 페이지 로드 후 추가되는 드롭다운
+- 확장 프로그램 접근이 허용된 동일 출처 및 교차 출처 프레임
+- 동적으로 추가되는 열린 Shadow DOM 컨트롤
+- 13개 언어의 일반적인 대한민국 표기, 호환성 별칭, ISO 값 `KR`
+- 북한을 대한민국으로 잘못 인식하지 않도록 현지화된 북한 명칭 제외
 
-The full architecture matrix and live test evidence are documented in [docs/dropdown-support.md](docs/dropdown-support.md).
+지원 구조 전체와 실제 사이트 테스트 근거는 [드롭다운 지원 및 테스트 문서](docs/dropdown-support.md)에서 확인할 수 있습니다.
 
-## Detection and behavior
+## 판별 및 동작 방식
 
-The extension combines several signals rather than trusting one exact label:
+하나의 정확한 문구에만 의존하지 않고 다음 신호를 종합해 국가 선택 필드를 판별합니다.
 
-1. `autocomplete="country"` or `autocomplete="country-name"`.
-2. Country-related terms in labels, ARIA metadata, `name`, `id`, and class attributes.
-3. Option lists that resemble real country lists.
-4. ISO alpha-2 option values.
-5. Negative signals for unrelated fields such as city, language, currency, and job role.
+1. `autocomplete="country"` 또는 `autocomplete="country-name"`
+2. label, ARIA 정보, `name`, `id`, class 속성의 국가 관련 단어
+3. 실제 국가 목록과 유사한 선택 항목
+4. ISO alpha-2 형식의 option 값
+5. 도시, 언어, 통화, 직무 등 관련 없는 필드의 부정 신호
 
-High-confidence controls are handled automatically. Medium-confidence empty controls receive a compact `한국 선택` helper button. Low-confidence controls are left unchanged. Existing selections are preserved.
+신뢰도가 높은 컨트롤은 자동으로 처리합니다. 신뢰도가 중간이고 값이 비어 있는 컨트롤에는 작은 `한국 선택` 버튼을 표시합니다. 신뢰도가 낮은 컨트롤은 변경하지 않으며, 사용자가 이미 선택한 값도 유지합니다.
 
-## Privacy
+## 개인정보 보호
 
-- No server or backend.
-- No collection of visited URLs, form values, or selections.
-- No analytics, advertising, remote logging, or external network requests.
-- Only extension settings and per-site disable rules are stored locally.
+- 서버나 백엔드가 없습니다.
+- 방문 URL, 입력값, 선택값을 수집하지 않습니다.
+- 분석 도구, 광고, 원격 로그, 외부 네트워크 요청이 없습니다.
+- 확장 프로그램 설정과 사이트별 비활성화 규칙만 로컬에 저장합니다.
 
-See the [privacy policy](PRIVACY.md) for details.
+자세한 내용은 [개인정보처리방침](PRIVACY.md)을 확인하세요.
 
-## Local installation
+## 로컬 설치
 
-1. Open `chrome://extensions` in Chrome, Brave, Edge, or another Chromium browser.
-2. Enable Developer mode.
-3. Choose **Load unpacked**.
-4. Select this repository directory.
-5. Refresh the page you want to test.
+1. Chrome, Brave, Edge 등 Chromium 브라우저에서 `chrome://extensions`를 엽니다.
+2. **개발자 모드**를 켭니다.
+3. **압축해제된 확장 프로그램을 로드합니다**를 선택합니다.
+4. 이 저장소 디렉터리를 선택합니다.
+5. 테스트할 웹페이지를 새로고침합니다.
 
-The broad page-access permission is required so the extension can run automatically on ordinary web pages. Data obtained through that permission is neither retained nor transmitted.
+일반 웹페이지에서 자동 실행하기 위해 넓은 페이지 접근 권한이 필요합니다. 이 권한으로 접근한 데이터는 저장하거나 외부로 전송하지 않습니다.
 
-## Tests
+## 테스트
 
-Install dependencies and the Playwright browser once:
+의존성과 Playwright 브라우저를 한 번 설치합니다.
 
 ```bash
 npm install
 npx playwright install chromium
 ```
 
-Run the deterministic extension suite:
+결정적 로컬 확장 프로그램 테스트를 실행합니다.
 
 ```bash
 npm run test:e2e
 ```
 
-Run the Chrome for Testing architecture and public-site audits:
+Chrome for Testing으로 UI 구조 및 공개 사이트 감사를 실행합니다.
 
 ```bash
 npm run cft:audit
 npm run cft:sites
 ```
 
-Open a visible Chrome for Testing session with the unpacked extension:
+압축해제된 확장 프로그램이 적용된 Chrome for Testing을 화면에 엽니다.
 
 ```bash
 npm run cft:run
 ```
 
-Generated reports and screenshots are written to the ignored `test-results/` directory. Public websites may occasionally block automated access, so blocked observations are recorded separately from behavioral passes.
+생성된 보고서와 스크린샷은 Git에서 제외된 `test-results/` 디렉터리에 저장됩니다. 공개 사이트가 자동화 접근을 차단할 수 있으므로, 접속 차단 결과는 기능 검증 통과 결과와 구분해 기록합니다.
 
-## License
+## 라이선스
 
-Distributed under the [MIT License](LICENSE).
+[MIT License](LICENSE)로 배포합니다.
