@@ -64,6 +64,7 @@ The matcher must also recognize common, colloquial, and real-world compatibility
 - `Republic of Korea`
 - `Korea, Republic of`
 - `Korea, South`
+- `Korea` (exact standalone label only)
 - `대한민국`
 - `한국`
 - `남한`
@@ -137,7 +138,7 @@ When the extension is disabled globally or for the current site, remove helper b
 ## 9. Acceptance Criteria
 
 - On a page with a long native country list, South Korea appears immediately below the placeholder.
-- `South Korea`, `Republic of Korea`, `Korea, Republic of`, and an option with value `KR` are recognized.
+- `South Korea`, `Republic of Korea`, `Korea, Republic of`, exact standalone `Korea`, and an option with value `KR` are recognized.
 - Standard South Korea names in every supported locale, plus documented compatibility aliases, are recognized without requiring a `KR` value.
 - Localized North Korea names are not selected as South Korea.
 - A non-country selector such as event location or job role is not modified.

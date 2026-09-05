@@ -414,7 +414,27 @@ try {
       <option value="KOR">Corea de Sur (+82)</option>
       <option value="JPN">Japón</option>
     `;
-    document.body.append(label, select, spanishLabel, spanishSelect);
+    const standaloneLabel = document.createElement("label");
+    standaloneLabel.htmlFor = "standalone-korea-country";
+    standaloneLabel.textContent = "Country";
+    const standaloneSelect = document.createElement("select");
+    standaloneSelect.id = "standalone-korea-country";
+    standaloneSelect.name = "country";
+    standaloneSelect.innerHTML = `
+      <option value="">Select</option>
+      <option value="USA">United States</option>
+      <option value="PRK">DPR Korea</option>
+      <option value="KOR">Korea</option>
+      <option value="JPN">Japan</option>
+    `;
+    document.body.append(
+      label,
+      select,
+      spanishLabel,
+      spanishSelect,
+      standaloneLabel,
+      standaloneSelect
+    );
 
     const localizedNames = [
       ["en", "South Korea", "North Korea", "Country"],
@@ -460,6 +480,10 @@ try {
   assert.deepEqual(
     await page.locator("#spanish-country option").allTextContents(),
     ["Seleccione", "Corea de Sur (+82)", "Estados Unidos", "Japón"]
+  );
+  assert.deepEqual(
+    await page.locator("#standalone-korea-country option").allTextContents(),
+    ["Select", "Korea", "United States", "DPR Korea", "Japan"]
   );
   assert.deepEqual(
     await page.locator("select[data-locale]").evaluateAll((selects) =>
@@ -558,6 +582,7 @@ try {
     dynamicOrder,
     anonymousCountryList: "reordered-with-selection-preserved",
     koreanAlias: "decorated 남한 label matched by text",
+    standaloneKoreaAlias: "exact Korea label matched without matching DPR Korea",
     multilingualAliases: "13 locale variants matched with localized North Korea excluded",
     settings: "global and per-site disable restore original order",
     screenshot: join(outputDir, "local-fixture.png")

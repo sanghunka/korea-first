@@ -38,11 +38,12 @@ The standard-name locale set is based on the [W3Techs website content-language r
 The extension asks `Intl.DisplayNames` for the standard `KR` and `KP` region names in each locale. This keeps standard translations aligned with the browser instead of maintaining a duplicated translation table. Explicit aliases cover names that the standard data does not provide:
 
 - Korean: `한국`, `남한`
+- Compatibility label: exact standalone `Korea`
 - Spanish compatibility: `Corea de Sur`
 - Common reordered English forms such as `Korea, Republic of`
 - Additional Chinese forms: `南韩`, `韓國`, `南韓`
 
-Unicode-aware normalization preserves Japanese, Chinese, Cyrillic, and other scripts while removing punctuation and diacritics for comparison. Alias matching uses normalized token boundaries, so decorated labels such as `남한 (+82)` match while longer unrelated words are not matched merely because they contain the same characters. Localized North Korea names are generated from `KP` and explicitly rejected before a text match can be accepted. Country-field detection recognizes the corresponding localized field terms, including `País`, `Pays`, `Land`, `Страна`, `国`, `國`, and `국가`, so support does not depend on an English `name="country"` attribute.
+Unicode-aware normalization preserves Japanese, Chinese, Cyrillic, and other scripts while removing punctuation and diacritics for comparison. Alias matching uses normalized token boundaries, so decorated labels such as `남한 (+82)` match while longer unrelated words are not matched merely because they contain the same characters. The ambiguous compatibility label `Korea` matches only when it is the complete option label, preventing labels such as `DPR Korea` from being treated as South Korea. Localized North Korea names are generated from `KP` and explicitly rejected before a text match can be accepted. Country-field detection recognizes the corresponding localized field terms, including `País`, `Pays`, `Land`, `Страна`, `国`, `國`, and `국가`, so support does not depend on an English `name="country"` attribute.
 
 ## Architecture matrix
 

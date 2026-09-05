@@ -49,6 +49,7 @@ const BASE_KOREA_ALIASES = Object.freeze([
   "韓國",
   "南韓"
 ]);
+const EXACT_KOREA_ALIASES = new Set(["korea"]);
 const BASE_NORTH_KOREA_ALIASES = Object.freeze([
   "north korea",
   "democratic peoples republic of korea",
@@ -108,7 +109,7 @@ const KOREA_ALIASES = makeRegionNameSet("KR", BASE_KOREA_ALIASES);
 const NORTH_KOREA_ALIASES = makeRegionNameSet("KP", BASE_NORTH_KOREA_ALIASES);
 
 function makeCountryNameSet() {
-  const names = new Set(KOREA_ALIASES);
+  const names = new Set([...KOREA_ALIASES, ...EXACT_KOREA_ALIASES]);
 
   for (const locale of REGION_NAME_LOCALES) {
     try {
@@ -183,6 +184,7 @@ function isKoreaChoice(choice) {
 
   if (codes.includes("KR")) return true;
   if (matchesAnyAlias(text, NORTH_KOREA_ALIASES)) return false;
+  if (EXACT_KOREA_ALIASES.has(text)) return true;
 
   return matchesAnyAlias(text, KOREA_ALIASES);
 }
